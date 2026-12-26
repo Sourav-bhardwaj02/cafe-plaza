@@ -1,0 +1,501 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  CUSTOMER
+  ADMIN
+  DELIVERY
+}
+
+enum OrderStatus {
+  ORDER_PLACED
+  PAYMENT_CONFIRMED
+  ORDER_ACCEPTED
+  PREPARING
+  READY_FOR_PICKUP
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  COD_PENDING
+}
+
+enum OrderType {
+  DELIVERY
+  PICKUP
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("roles")
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  fullName           String
+  email              String              @unique
+  phone              String?             @unique
+  passwordHash       String
+  avatarUrl          String?
+  roleId             String
+  role               Role                @relation(fields: [roleId], references: [id])
+  isActive           Boolean             @default(true)
+  favouriteIds       String[]            @default([])
+  addresses          Address[]
+  cart               Cart?
+  orders             Order[]
+  reviews            Review[]
+  notifications      Notification[]
+  deliveryProfile    DeliveryPersonnel?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([email])
+  @@index([roleId])
+  @@map("users")
+}
+
+model Address {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label        String   @default("Home")
+  fullName     String
+  phone        String
+  houseNumber  String
+  street       String
+  landmark     String?
+  city         String   @default("Mumbai")
+  pincode      String
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model Category {
+  id           String    @id @default(cuid())
+  name         String    @unique
+  slug         String    @unique
+  description  String?
+  imageUrl     String
+  displayOrder Int       @default(0)
+  isActive     Boolean   @default(true)
+  products     Product[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([slug])
+  @@map("categories")
+}
+
+model Product {
+  id            String           @id @default(cuid())
+  categoryId    String
+  category      Category         @relation(fields: [categoryId], references: [id])
+  name          String
+  slug          String           @unique
+  description   String
+  price         Float
+  imageUrl      String
+  isVeg         Boolean          @default(true)
+  isAvailable   Boolean          @default(true)
+  isBestSeller         Boolean                    @default(false)
+  isNewArrival         Boolean                    @default(false)
+  isSignature          Boolean                    @default(false)
+  isFeatured           Boolean                    @default(false)
+  customizationEnabled Boolean                    @default(true)
+  ingredients          String[]                   @default([])
+  rating               Float                      @default(4.5)
+  reviewCount          Int                        @default(0)
+  prepTimeMins         Int                        @default(15)
+  variants             ProductVariant[]
+  addons               ProductAddon[]
+  customizationGroups  ProductCustomizationGroup[]
+  cartItems            CartItem[]
+  orderItems           OrderItem[]
+  reviews              Review[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([categoryId])
+  @@index([isBestSeller])
+  @@index([isAvailable])
+  @@map("products")
+}
+
+model ProductVariant {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name       String
+  priceDelta Float    @default(0)
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([productId])
+  @@map("product_variants")
+}
+
+model ProductAddon {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  price     Float
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@map("product_addons")
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String?    @unique
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String?    @unique
+  items     CartItem[]
+  couponCode String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@map("carts")
+}
+
+model CartItem {
+  id                  String   @id @default(cuid())
+  cartId              String
+  cart                Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId           String
+  product             Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity            Int      @default(1)
+  selectedVariant     String?
+  selectedAddons      String[] @default([])
+  extraCheese         Boolean  @default(false)
+  spiceLevel          String?
+  specialInstructions String?
+  unitPrice           Float
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([cartId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+model Order {
+  id                   String              @id @default(cuid())
+  orderNumber          String              @unique
+  userId               String?
+  user                 User?               @relation(fields: [userId], references: [id])
+  orderType            OrderType           @default(DELIVERY)
+  status               OrderStatus         @default(ORDER_PLACED)
+  paymentStatus        PaymentStatus       @default(PENDING)
+  paymentMethod        String              @default("RAZORPAY")
+  customerName         String
+  customerPhone        String
+  customerEmail        String
+  deliveryAddress      Json?
+  deliveryInstructions String?
+  couponCode           String?
+  subtotal             Float
+  discount             Float               @default(0)
+  tax                  Float               @default(0)
+  deliveryCharge       Float               @default(0)
+  totalAmount          Float
+  estimatedDeliveryAt  DateTime?
+  items                OrderItem[]
+  payments             Payment[]
+  assignment           DeliveryAssignment?
+  statusHistory        Json                @default("[]")
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([orderNumber])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                  String   @id @default(cuid())
+  orderId             String
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId           String
+  product             Product  @relation(fields: [productId], references: [id])
+  productName         String
+  productImage        String
+  quantity            Int
+  unitPrice           Float
+  totalPrice          Float
+  selectedVariant     String?
+  selectedAddons      String[] @default([])
+  extraCheese         Boolean  @default(false)
+  spiceLevel             String?
+  specialInstructions    String?
+  selectedCustomizations SelectedCustomization[]
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model CustomizationGroup {
+  id          String                      @id @default(cuid())
+  name        String
+  description String?
+  isRequired  Boolean                     @default(false)
+  minSelect   Int                         @default(0)
+  maxSelect   Int                         @default(1)
+  isActive    Boolean                     @default(true)
+  options     CustomizationOption[]
+  products    ProductCustomizationGroup[]
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  @@map("customization_groups")
+}
+
+model CustomizationOption {
+  id          String             @id @default(cuid())
+  groupId     String
+  group       CustomizationGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name        String
+  price       Float              @default(0)
+  isDefault   Boolean            @default(false)
+  isAvailable Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+
+  @@index([groupId])
+  @@map("customization_options")
+}
+
+model ProductCustomizationGroup {
+  id        String             @id @default(cuid())
+  productId String
+  product   Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  groupId   String
+  group     CustomizationGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sortOrder Int                @default(0)
+
+  @@unique([productId, groupId])
+  @@map("product_customization_groups")
+}
+
+model SelectedCustomization {
+  id          String    @id @default(cuid())
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  groupId     String
+  groupName   String
+  optionId    String
+  optionName  String
+  price       Float     @default(0)
+
+  @@index([orderItemId])
+  @@map("selected_customizations")
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  orderId           String
+  order             Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider          String        @default("RAZORPAY")
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?       @unique
+  razorpaySignature String?
+  amount            Float
+  currency          String        @default("INR")
+  method            String?
+  status            PaymentStatus @default(PENDING)
+  isDemo            Boolean       @default(false)
+  rawPayload        Json?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([orderId])
+  @@index([razorpayOrderId])
+  @@map("payments")
+}
+
+model Coupon {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  title           String
+  description     String
+  discountPercent Float
+  maxDiscount     Float
+  minOrderValue   Float     @default(0)
+  expiresAt       DateTime?
+  isActive        Boolean   @default(true)
+  usageCount      Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([code])
+  @@map("coupons")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  authorName String
+  rating    Int
+  comment   String
+  avatarUrl String?
+  isFeatured Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@index([isFeatured])
+  @@map("reviews")
+}
+
+model DeliveryPersonnel {
+  id          String               @id @default(cuid())
+  userId      String               @unique
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleType String               @default("Bike")
+  vehicleNo   String?
+  isAvailable Boolean              @default(true)
+  assignments DeliveryAssignment[]
+  locations   DeliveryLocation[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@map("delivery_personnel")
+}
+
+model DeliveryAssignment {
+  id           String            @id @default(cuid())
+  orderId      String            @unique
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  personnelId  String
+  personnel    DeliveryPersonnel @relation(fields: [personnelId], references: [id])
+  assignedAt   DateTime          @default(now())
+  pickedUpAt   DateTime?
+  deliveredAt  DateTime?
+  notes        String?
+
+  @@index([personnelId])
+  @@map("delivery_assignments")
+}
+
+model DeliveryLocation {
+  id          String            @id @default(cuid())
+  personnelId String
+  personnel   DeliveryPersonnel @relation(fields: [personnelId], references: [id], onDelete: Cascade)
+  orderId     String?
+  lat         Float
+  lng         Float
+  heading     Float?
+  recordedAt  DateTime          @default(now())
+
+  @@index([personnelId, recordedAt])
+  @@index([orderId])
+  @@map("delivery_locations")
+}
+
+model RestaurantSettings {
+  id                  String   @id @default("default")
+  cafeName            String   @default("PLAZA CAFE")
+  tagline             String   @default("YOUR DAILY DOSE OF HAPPINESS")
+  logoUrl             String?
+  contactNumber       String   @default("+91 98765 43210")
+  email               String   @default("hello@plazacafe.in")
+  address             String   @default("14 Linking Road, Bandra West, Mumbai, Maharashtra 400050")
+  openingHours        String   @default("Mon–Sun: 7:30 AM – 11:30 PM")
+  deliveryCharge      Float    @default(40)
+  freeDeliveryAbove   Float    @default(499)
+  minOrderAmount      Float    @default(149)
+  taxPercent          Float    @default(5)
+  codEnabled          Boolean  @default(true)
+  razorpayEnabled     Boolean  @default(true)
+  deliveryAvailable   Boolean  @default(true)
+  pickupAvailable     Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
+
+  @@map("restaurant_settings")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   String   @default("IN_APP")
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("notifications")
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  SEATED
+  COMPLETED
+  CANCELLED
+}
+
+model DiningTable {
+  id           String        @id @default(cuid())
+  tableNumber  String        @unique
+  name         String
+  capacity     Int
+  zone         String        @default("Main Hall")
+  isActive     Boolean       @default(true)
+  reservations Reservation[]
+  createdAt    DateTime      @default(now())
+
+  @@map("dining_tables")
+}
+
+model Reservation {
+  id              String            @id @default(cuid())
+  bookingCode     String            @unique
+  tableId         String
+  table           DiningTable       @relation(fields: [tableId], references: [id])
+  userId          String?
+  customerName    String
+  customerPhone   String
+  customerEmail   String
+  date            String
+  timeSlot        String
+  durationMins    Int               @default(90)
+  guests          Int
+  specialRequests String?
+  preOrderItems   Json?
+  status          ReservationStatus @default(CONFIRMED)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([date, timeSlot])
+  @@index([tableId])
+  @@map("reservations")
+}

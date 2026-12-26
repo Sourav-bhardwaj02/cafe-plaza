@@ -1,0 +1,529 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PageFlip } from 'page-flip';
+import {
+  BookOpen,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Coffee,
+  Plus,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  X,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import type { Product } from '../types';
+import { formatINR } from '../lib/format';
+import { useCartStore } from '../store/useCartStore';
+
+interface RealFlipBookMenuProps {
+  products: Product[];
+  onCustomizeProduct: (product: Product) => void;
+}
+
+interface MenuSheet {
+  id: string;
+  chapter: string;
+  title: string;
+  subtitle: string;
+  kind: 'cover' | 'intro' | 'items' | 'back';
+  items: Product[];
+}
+
+export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
+  products,
+  onCustomizeProduct,
+}) => {
+  const bookContainerRef = useRef<HTMLDivElement>(null);
+  const flipRef = useRef<PageFlip | null>(null);
+
+  const [isBookOpen, setIsBookOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(8);
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [cartPulse, setCartPulse] = useState(false);
+
+  const addItem = useCartStore((s) => s.addItem);
+  const items = useCartStore((s) => s.items);
+  const totals = useCartStore((s) => s.totals);
+  const setCartOpen = useCartStore((s) => s.setOpen);
+  const cartCount = items.reduce((s, i) => s + i.quantity, 0);
+
+  const sheets = useMemo<MenuSheet[]>(() => {
+    const bySlug = (slugs: string[]) => products.filter((p) => slugs.includes(p.categorySlug));
+    const combos = products
+      .filter((p) => p.categorySlug === 'shakes' || p.isBestSeller)
+      .slice(0, 6);
+
+    return [
+      {
+        id: 'front-cover',
+        chapter: 'Est. Bandra West · Mumbai',
+        title: 'PLAZA CAFE',
+        subtitle: 'Artisanal Coffee & Kitchen',
+        kind: 'cover',
+        items: [],
+      },
+      {
+        id: 'page-1-intro',
+        chapter: 'Page 1 · Welcome',
+        title: 'The Plaza Story',
+        subtitle: 'Single-origin roasting & slow-fermented craft',
+        kind: 'intro',
+        items: [],
+      },
+      {
+        id: 'page-2-coffee',
+        chapter: 'Page 2',
+        title: 'Coffee & Beverages',
+        subtitle: 'Espresso pours, velvet lattes & cold brews',
+        kind: 'items',
+        items: bySlug(['coffee-beverages']),
+      },
+      {
+        id: 'page-3-burgers',
+        chapter: 'Page 3',
+        title: 'Burgers & Sandwiches',
+        subtitle: 'Brioche smash stacks & sourdough melts',
+        kind: 'items',
+        items: bySlug(['burgers', 'sandwiches']),
+      },
+      {
+        id: 'page-4-pizza',
+        chapter: 'Page 4',
+        title: 'Pizza & Pasta',
+        subtitle: '48-hour sourdough crusts & truffle pasta',
+        kind: 'items',
+        items: bySlug(['pizza', 'pasta']),
+      },
+      {
+        id: 'page-5-snacks',
+        chapter: 'Page 5',
+        title: 'Snacks & Small Plates',
+        subtitle: 'Hand-cut truffle fries & garlic sourdough bites',
+        kind: 'items',
+        items: bySlug(['snacks']),
+      },
+      {
+        id: 'page-6-desserts',
+        chapter: 'Page 6',
+        title: 'Desserts & Patisserie',
+        subtitle: 'Burnt Basque cheesecake & warm sweets',
+        kind: 'items',
+        items: bySlug(['desserts']),
+      },
+      {
+        id: 'page-7-combos',
+        chapter: 'Page 7',
+        title: 'Special Combos & Shakes',
+        subtitle: 'Chef pairings & velvety gelato shakes',
+        kind: 'items',
+        items: combos,
+      },
+    ];
+  }, [products]);
+
+  const sheetsKey = useMemo(
+    () => products.map((p) => `${p.id}:${p.price}:${p.isAvailable ? 1 : 0}`).join('|'),
+    [products],
+  );
+
+  useEffect(() => {
+    const el = bookContainerRef.current;
+    if (!el || sheets.length === 0) return;
+
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const isMobile = window.innerWidth < 768;
+
+    const pageFlip = new PageFlip(el, {
+      width: isMobile ? 340 : 480,
+      height: isMobile ? 540 : 620,
+      size: 'stretch',
+      minWidth: 280,
+      maxWidth: 560,
+      minHeight: 460,
+      maxHeight: 680,
+      maxShadowOpacity: 0.55,
+      showCover: true,
+      mobileScrollSupport: true,
+      useMouseEvents: true,
+      swipeDistance: 28,
+      flippingTime: mq.matches ? 150 : 700,
+      drawShadow: true,
+      usePortrait: isMobile,
+      autoSize: true,
+    });
+
+    const pageNodes = el.querySelectorAll<HTMLElement>('.plaza-sheet');
+    if (pageNodes.length > 0) {
+      pageFlip.loadFromHTML(pageNodes);
+    }
+
+    setTotalPages(pageFlip.getPageCount());
+    pageFlip.on('flip', (e: { data: number }) => {
+      setCurrentPage(e.data);
+      setIsBookOpen(e.data > 0);
+    });
+
+    flipRef.current = pageFlip;
+    return () => {
+      pageFlip.destroy();
+      flipRef.current = null;
+    };
+  }, [sheetsKey]);
+
+  const stopFlip = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  };
+
+  const handleAddClick = async (e: React.MouseEvent, product: Product) => {
+    e.stopPropagation();
+    const hasCustom =
+      Boolean(product.customizationEnabled) &&
+      Array.isArray(product.customizationGroups) &&
+      product.customizationGroups.length > 0;
+
+    if (hasCustom) {
+      onCustomizeProduct(product);
+      return;
+    }
+
+    await addItem({ productId: product.id, quantity: 1 }, false);
+    setAddedId(product.id);
+    setToast(`${product.name} added to your cart`);
+    setCartPulse(true);
+    setTimeout(() => setAddedId(null), 1400);
+    setTimeout(() => setCartPulse(false), 700);
+    setTimeout(() => setToast(null), 2600);
+  };
+
+  const openBook = (e?: React.MouseEvent<HTMLButtonElement>) => {
+    e?.currentTarget.blur();
+    flipRef.current?.flip(1);
+  };
+  const closeBook = (e?: React.MouseEvent<HTMLButtonElement>) => {
+    e?.currentTarget.blur();
+    flipRef.current?.flip(0);
+  };
+  const prevPage = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.currentTarget.blur();
+    flipRef.current?.flipPrev();
+  };
+  const nextPage = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.currentTarget.blur();
+    const y = window.scrollY;
+    const target = Math.min(totalPages - 1, currentPage + 1);
+    flipRef.current?.flip(target);
+    requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior }));
+  };
+  const goToPage = (idx: number) => flipRef.current?.flip(idx);
+
+  return (
+    <div className="relative mx-auto w-full max-w-6xl py-4">
+      {/* Category Shortcuts + Open/Close & Floating Cart Bar */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {sheets.slice(1).map((s, idx) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => goToPage(idx + 1)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
+                currentPage === idx + 1
+                  ? 'bg-caramel text-coffee'
+                  : 'border border-cream/15 bg-espresso/60 text-cream/80 hover:border-caramel/50'
+              }`}
+            >
+              {s.title.split(' ')[0]}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {isBookOpen ? (
+            <button type="button" onClick={closeBook} className="btn-outline px-4 py-2 text-xs">
+              <X className="h-3.5 w-3.5" /> Close Book
+            </button>
+          ) : (
+            <button type="button" onClick={openBook} className="btn-primary px-4 py-2 text-xs">
+              <BookOpen className="h-3.5 w-3.5" /> Open Menu Book
+            </button>
+          )}
+          <motion.button
+            type="button"
+            animate={cartPulse ? { scale: [1, 1.18, 1] } : {}}
+            onClick={() => setCartOpen(true)}
+            className="inline-flex items-center gap-2 rounded-full border border-caramel/40 bg-espresso px-4 py-2 text-xs font-semibold text-warmwhite"
+          >
+            <ShoppingBag className="h-3.5 w-3.5 text-caramel" />
+            <span>{cartCount}</span>
+            <span className="hidden text-caramel sm:inline">• {formatINR(totals.totalAmount)}</span>
+          </motion.button>
+        </div>
+      </div>
+
+      {/* Physical 3D Book Stage — isolated stacking/paint context so PageFlip transforms never flicker fixed nav bars */}
+      <div
+        style={{ contain: 'layout paint', isolation: 'isolate' }}
+        className="relative z-0 flex items-center justify-center overflow-hidden rounded-3xl border border-cream/10 bg-[#120b08]/80 px-2 py-6 shadow-[inset_0_0_60px_rgba(0,0,0,0.65)] sm:px-6 sm:py-10"
+      >
+        {/* Realistic book thickness rim behind pages */}
+        <div
+          ref={bookContainerRef}
+          className="mx-auto w-full select-none"
+          style={{ minHeight: 500 }}
+        >
+          {sheets.map((sheet, idx) => (
+            <div
+              key={sheet.id}
+              data-density={idx === 0 ? 'hard' : 'soft'}
+              className={`plaza-sheet overflow-hidden ${
+                sheet.kind === 'cover'
+                  ? 'border-2 border-caramel/60 bg-gradient-to-br from-[#2d1a10] via-[#1c100a] to-[#120a06] text-cream'
+                  : 'border border-[#d8c8b0] bg-[#F7EFE3] text-[#27170F]'
+              }`}
+            >
+              {/* Front Cover */}
+              {sheet.kind === 'cover' && (
+                <div className="relative flex h-full flex-col items-center justify-between p-8 text-center sm:p-10">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 w-5 bg-gradient-to-r from-black/50 to-transparent" />
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.38em] text-caramel">
+                    {sheet.chapter}
+                  </p>
+
+                  <div>
+                    <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-caramel/55 bg-espresso text-caramel shadow-2xl">
+                      <Coffee className="h-9 w-9" />
+                    </span>
+                    <h2 className="mt-7 font-serif text-5xl font-medium tracking-[0.14em] text-warmwhite sm:text-6xl">
+                      PLAZA
+                    </h2>
+                    <p className="mt-1 text-xs uppercase tracking-[0.45em] text-caramel">Cafe</p>
+                    <div className="mx-auto my-6 h-[1px] w-28 bg-caramel/50" />
+                    <p className="font-serif text-xl italic text-cream/85">
+                      Good Food. Great Mood.
+                    </p>
+                    <p className="mt-2 text-[11px] text-mutedgrey">
+                      Drag corner or tap below to turn pages
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onMouseDown={stopFlip}
+                    onTouchStart={stopFlip}
+                    onPointerDown={stopFlip}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openBook();
+                    }}
+                    className="btn-primary w-full max-w-xs justify-center py-3.5"
+                  >
+                    <BookOpen className="h-4 w-4" /> Explore Menu
+                  </button>
+                </div>
+              )}
+
+              {/* Page 1: Plaza Cafe Introduction */}
+              {sheet.kind === 'intro' && (
+                <div className="relative flex h-full flex-col justify-between bg-[#F3E8D7] p-7 sm:p-9">
+                  <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-black/15 to-transparent" />
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#9b6b3e]">
+                      {sheet.chapter}
+                    </span>
+                    <h3 className="mt-2 font-serif text-4xl font-semibold text-[#27170F]">
+                      {sheet.title}
+                    </h3>
+                    <div className="my-4 h-[1px] w-16 bg-[#bd8755]" />
+                    <p className="text-sm leading-relaxed text-[#523e31]">
+                      Welcome to <strong>PLAZA CAFE</strong> — where small-batch single-origin
+                      espresso meets 48-hour fermented sourdough and handcrafted European
+                      patisserie.
+                    </p>
+                    <p className="mt-3 text-sm leading-relaxed text-[#523e31]">
+                      Flip through each chapter to explore our live kitchen menu. Tap{' '}
+                      <strong>+ Add</strong> on any dish to order instantly, or customise your
+                      burger & coffee directly inside the book.
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#27170F]/10 bg-[#fffaf2] p-4">
+                    <p className="font-serif text-lg font-semibold text-[#27170F]">
+                      Today’s House Highlights
+                    </p>
+                    <ul className="mt-2 space-y-1 text-xs text-[#6e5a4d]">
+                      <li>• 100% Chikmagalur Single-Origin Arabica</li>
+                      <li>• Customisable Burgers & Espresso Drinks</li>
+                      <li>• Use coupon <strong>PLAZA20</strong> for 20% off</li>
+                    </ul>
+                  </div>
+
+                  <div className="flex justify-between border-t border-[#27170F]/10 pt-3 text-[11px] text-[#6e5a4d]">
+                    <span>Drag page corner to flip</span>
+                    <span className="font-semibold text-[#27170F]">01</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Dynamic Database Product Pages */}
+              {sheet.kind === 'items' && (
+                <div className="relative flex h-full flex-col p-5 sm:p-7">
+                  <div
+                    className={`pointer-events-none absolute inset-y-0 w-6 ${
+                      idx % 2 === 1
+                        ? 'right-0 bg-gradient-to-l from-black/15 to-transparent'
+                        : 'left-0 bg-gradient-to-r from-black/15 to-transparent'
+                    }`}
+                  />
+                  <div className="border-b border-[#27170F]/15 pb-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#9b6b3e]">
+                        {sheet.chapter}
+                      </span>
+                      <Sparkles className="h-3.5 w-3.5 text-[#9b6b3e]" />
+                    </div>
+                    <h3 className="mt-0.5 font-serif text-2xl font-semibold text-[#27170F] sm:text-3xl">
+                      {sheet.title}
+                    </h3>
+                    <p className="text-[11px] text-[#6e5a4d]">{sheet.subtitle}</p>
+                  </div>
+
+                  <div
+                    className="mt-3 flex-1 space-y-2.5 overflow-y-auto overscroll-contain pr-1"
+                    onWheel={(e) => e.stopPropagation()}
+                  >
+                    {sheet.items.length === 0 ? (
+                      <p className="py-10 text-center text-xs text-[#6e5a4d]">
+                        No items available in this chapter right now.
+                      </p>
+                    ) : (
+                      sheet.items.map((item) => {
+                        const justAdded = addedId === item.id;
+                        const hasCustom =
+                          Boolean(item.customizationEnabled) &&
+                          Array.isArray(item.customizationGroups) &&
+                          item.customizationGroups.length > 0;
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center gap-2.5 rounded-xl border border-[#27170F]/10 bg-[#fffaf2] p-2 shadow-sm"
+                          >
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              loading="lazy"
+                              className="h-14 w-14 shrink-0 rounded-lg object-cover sm:h-16 sm:w-16"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className={`h-2 w-2 shrink-0 rounded-full ${
+                                    item.isVeg ? 'bg-emerald-600' : 'bg-rose-600'
+                                  }`}
+                                />
+                                <h4 className="truncate font-serif text-base font-semibold text-[#27170F] sm:text-lg">
+                                  {item.name}
+                                </h4>
+                              </div>
+                              <p className="line-clamp-1 text-[10px] text-[#6e5a4d]">
+                                {item.description}
+                              </p>
+                              <div className="mt-1 flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9b6b3e]">
+                                  {formatINR(item.price)}
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-normal text-[#6e5a4d]">
+                                    <Star className="h-2.5 w-2.5 fill-[#bd8755] text-[#bd8755]" />
+                                    {item.rating.toFixed(1)}
+                                  </span>
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={!item.isAvailable}
+                                  onMouseDown={stopFlip}
+                                  onTouchStart={stopFlip}
+                                  onPointerDown={stopFlip}
+                                  onClick={(e) => handleAddClick(e, item)}
+                                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-semibold transition active:scale-95 disabled:opacity-40 ${
+                                    justAdded
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-[#27170F] text-[#F5EBDD] hover:bg-[#9b6b3e]'
+                                  }`}
+                                >
+                                  {justAdded ? (
+                                    <>
+                                      <Check className="h-3 w-3" /> Added
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Plus className="h-3 w-3" />
+                                      {hasCustom ? 'Customise' : 'Add'}
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between border-t border-[#27170F]/10 pt-2 text-[10px] text-[#6e5a4d]">
+                    <span>PLAZA CAFE</span>
+                    <span className="font-semibold text-[#27170F]">0{idx}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Bottom Controls */}
+      <div className="mt-5 flex items-center justify-between gap-2 sm:gap-4">
+        <button type="button" onClick={prevPage} disabled={currentPage === 0} className="btn-outline px-4 py-2.5 text-xs disabled:opacity-35 sm:px-5">
+          <ChevronLeft className="h-4 w-4" /> <span className="hidden sm:inline">Previous</span><span className="sm:hidden">Prev</span>
+        </button>
+
+        <span className="text-center text-[11px] font-medium tracking-wider text-mutedgrey sm:text-xs">
+          Page {currentPage + 1} / {totalPages}
+          <span className="hidden sm:inline"> · Drag any corner or swipe to flip</span>
+        </span>
+
+        <button type="button" onClick={nextPage} disabled={currentPage >= totalPages - 1} className="btn-outline border-caramel bg-caramel px-4 py-2.5 text-xs font-semibold text-coffee hover:bg-warmwhite disabled:opacity-35 sm:px-5">
+          <span className="hidden sm:inline">Next Page</span><span className="sm:hidden">Next</span> <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Non-intrusive "Added to your cart" Toast */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            className="fixed bottom-6 left-1/2 z-[75] flex -translate-x-1/2 items-center gap-3 rounded-full border border-caramel/50 bg-[#1c120c]/95 px-5 py-3 text-xs text-warmwhite shadow-2xl backdrop-blur"
+          >
+            <Check className="h-4 w-4 text-emerald-400" />
+            <span>{toast}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setToast(null);
+                setCartOpen(true);
+              }}
+              className="rounded-full bg-caramel px-3 py-1 text-[10px] font-bold text-coffee"
+            >
+              View Cart
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};

@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #160F0B;
+    color: #F5EBDD;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button, a {
+    touch-action: manipulation;
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #160F0B;
+}
+::-webkit-scrollbar-thumb {
+  background: #3a261b;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #BD8755;
+}
+
+.glass-nav {
+  background: rgba(22, 15, 11, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(189, 135, 85, 0.16);
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-caramel px-6 py-3 text-sm font-semibold tracking-wide text-coffee transition-all duration-300 hover:bg-warmwhite hover:shadow-[0_10px_30px_rgba(189,135,85,0.28)] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+}
+
+.btn-outline {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-cream/25 bg-transparent px-6 py-3 text-sm font-medium tracking-wide text-cream transition-all duration-300 hover:border-caramel hover:bg-caramel/10 hover:text-warmwhite active:scale-[0.98];
+}
+
+.card-surface {
+  @apply rounded-2xl border border-cream/10 bg-[#1e140e]/90 backdrop-blur-sm;
+}
+
+.input-field {
+  @apply w-full rounded-xl border border-cream/15 bg-[#120b08] px-4 py-3 text-sm text-cream placeholder:text-mutedgrey/60 outline-none transition-colors focus:border-caramel focus:ring-1 focus:ring-caramel/40;
+}
+
+.noise-overlay {
+  background-image: radial-gradient(rgba(245, 235, 221, 0.04) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow {
+    animation: none;
+  }
+}
