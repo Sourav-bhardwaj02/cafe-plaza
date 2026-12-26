@@ -134,44 +134,64 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
     const el = bookContainerRef.current;
     if (!el || sheets.length === 0) return;
 
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const isMobile = window.innerWidth < 768;
+    let cancelled = false;
+    let instance: PageFlip | null = null;
 
-    const pageFlip = new PageFlip(el, {
-      width: isMobile ? 290 : 395,
-      height: isMobile ? 450 : 515,
-      size: 'stretch',
-      minWidth: 250,
-      maxWidth: isMobile ? 380 : 440,
-      minHeight: 380,
-      maxHeight: isMobile ? 520 : 540,
-      maxShadowOpacity: isMobile ? 0.15 : 0.42,
-      showCover: true,
-      mobileScrollSupport: true,
-      useMouseEvents: true,
-      disableFlipByClick: true,
-      showPageCorners: !isMobile,
-      swipeDistance: 44,
-      flippingTime: mq.matches ? 120 : isMobile ? 300 : 580,
-      drawShadow: !isMobile,
-      usePortrait: isMobile,
-      autoSize: true,
+    const rafId = requestAnimationFrame(() => {
+      if (cancelled || !bookContainerRef.current) return;
+      const container = bookContainerRef.current;
+      const pageNodes = container.querySelectorAll<HTMLElement>('.plaza-sheet');
+      if (pageNodes.length === 0) return;
+
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const isMobile = window.innerWidth < 768;
+
+      try {
+        instance = new PageFlip(container, {
+          width: isMobile ? 290 : 395,
+          height: isMobile ? 450 : 515,
+          size: 'stretch',
+          minWidth: 250,
+          maxWidth: isMobile ? 380 : 440,
+          minHeight: 380,
+          maxHeight: isMobile ? 520 : 540,
+          maxShadowOpacity: isMobile ? 0.15 : 0.42,
+          showCover: true,
+          mobileScrollSupport: true,
+          useMouseEvents: true,
+          disableFlipByClick: true,
+          showPageCorners: !isMobile,
+          swipeDistance: 44,
+          flippingTime: mq.matches ? 120 : isMobile ? 300 : 580,
+          drawShadow: !isMobile,
+          usePortrait: isMobile,
+          autoSize: true,
+        });
+
+        instance.loadFromHTML(pageNodes);
+        setTotalPages(instance.getPageCount());
+        setCurrentPage(0);
+        setIsBookOpen(false);
+        instance.on('flip', (e: { data: number }) => {
+          setCurrentPage(e.data);
+          setIsBookOpen(e.data > 0);
+        });
+        flipRef.current = instance;
+      } catch (err) {
+        console.error('[FlipBook] Init error:', err);
+      }
     });
 
-    const pageNodes = el.querySelectorAll<HTMLElement>('.plaza-sheet');
-    if (pageNodes.length > 0) {
-      pageFlip.loadFromHTML(pageNodes);
-    }
-
-    setTotalPages(pageFlip.getPageCount());
-    pageFlip.on('flip', (e: { data: number }) => {
-      setCurrentPage(e.data);
-      setIsBookOpen(e.data > 0);
-    });
-
-    flipRef.current = pageFlip;
     return () => {
-      pageFlip.destroy();
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      if (instance) {
+        try {
+          instance.destroy();
+        } catch {
+          // ignore
+        }
+      }
       flipRef.current = null;
     };
   }, [sheetsKey]);
@@ -275,8 +295,8 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
       >
         <div
           ref={bookContainerRef}
-          className="mx-auto w-full select-none"
-          style={{ minHeight: 430 }}
+          className="mx-auto w-full max-w-[820px] select-none"
+          style={{ minHeight: 460 }}
         >
           {sheets.map((sheet, idx) => (
             <div

@@ -1,6 +1,6 @@
 import React, { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { ContactShadows, Float, PresentationControls, Sparkles } from '@react-three/drei';
+import { ContactShadows, Float, MeshReflectorMaterial, PresentationControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { CoffeeCup } from './CoffeeCup';
 import { CoffeeEnvironment } from './CoffeeEnvironment';
@@ -74,7 +74,7 @@ export const CoffeeScene: React.FC = () => {
     <div className="relative h-full w-full">
       <SceneErrorBoundary fallback={<StaticCoffeeFallback />}>
         <Canvas
-          shadows
+          shadows="soft"
           dpr={isMobile ? [1, 1.25] : [1, 1.5]}
           camera={{ position: [0.32, 1.95, 5.15], fov: 32 }}
           onCreated={({ gl }) => {
@@ -119,10 +119,28 @@ export const CoffeeScene: React.FC = () => {
               opacity={0.32}
             />
 
+            {/* Glossy Polished Espresso-Marble Tabletop with Real Planar Reflection */}
+            {!isMobile && (
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.78, 0]} receiveShadow>
+                <circleGeometry args={[5.2, 64]} />
+                <MeshReflectorMaterial
+                  mirror={0.42}
+                  blur={[280, 90]}
+                  resolution={256}
+                  mixBlur={0.9}
+                  mixStrength={0.85}
+                  roughness={0.55}
+                  depthScale={0.5}
+                  color="#1a110c"
+                  metalness={0.28}
+                />
+              </mesh>
+            )}
+
             <ContactShadows
-              position={[0, -0.62, 0]}
-              opacity={0.55}
-              blur={2.8}
+              position={[0, -0.76, 0]}
+              opacity={0.6}
+              blur={3.0}
               scale={5.5}
               far={3.5}
               color="#080402"

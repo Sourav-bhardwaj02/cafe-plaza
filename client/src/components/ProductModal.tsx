@@ -126,7 +126,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product, onClose }) 
           </div>
 
           {/* Right Customizer */}
-          <div className="flex flex-1 flex-col overflow-y-auto p-6 sm:p-7">
+          <div
+            data-lenis-prevent
+            onWheel={(e) => e.stopPropagation()}
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-6 sm:p-7"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] uppercase tracking-widest text-caramel">
                 {product.isVeg ? 'Vegetarian' : 'Non-Vegetarian'}

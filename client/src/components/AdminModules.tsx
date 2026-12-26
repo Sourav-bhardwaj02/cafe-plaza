@@ -263,22 +263,100 @@ export const ReviewsModule: React.FC<{
 
 export const StaffRolesModule: React.FC<{
   staff: Array<{ id: string; fullName: string; email: string; role: string }>;
-}> = ({ staff }) => (
-  <div className="space-y-6">
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {staff.map((u) => (
-        <div key={u.id} className="card-surface p-5">
-          <div className="flex items-center gap-2 text-caramel">
-            <Shield className="h-4 w-4" />
-            <span className="text-[11px] font-bold uppercase tracking-wider">{u.role}</span>
+  onRefresh: () => void;
+}> = ({ staff, onRefresh }) => {
+  const [form, setForm] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    role: 'ADMIN',
+  });
+  const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    setSaving(true);
+    try {
+      await api('/api/admin/staff', {
+        method: 'POST',
+        body: JSON.stringify(form),
+      });
+      setForm({ fullName: '', email: '', phone: '', password: '', role: 'ADMIN' });
+      onRefresh();
+    } catch (e2) {
+      setErr(e2 instanceof Error ? e2.message : 'Unable to add staff');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-12">
+      <form onSubmit={handleAdd} className="card-surface space-y-3 self-start p-6 xl:sticky xl:top-6 xl:col-span-4">
+        <h3 className="flex items-center gap-2 font-serif text-2xl text-warmwhite">
+          <Plus className="h-5 w-5 text-caramel" /> Add Staff Member
+        </h3>
+        <input
+          required
+          placeholder="Full Name"
+          value={form.fullName}
+          onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+          className="input-field"
+        />
+        <input
+          required
+          type="email"
+          placeholder="Email Address"
+          value={form.email}
+          onChange={(e) => setForm({ ...form, email: e.target.value })}
+          className="input-field"
+        />
+        <input
+          placeholder="Phone (optional)"
+          value={form.phone}
+          onChange={(e) => setForm({ ...form, phone: e.target.value })}
+          className="input-field"
+        />
+        <input
+          required
+          type="password"
+          placeholder="Password (6+ chars)"
+          value={form.password}
+          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          className="input-field"
+        />
+        <select
+          value={form.role}
+          onChange={(e) => setForm({ ...form, role: e.target.value })}
+          className="input-field"
+        >
+          <option value="ADMIN">Admin / Manager</option>
+          <option value="DELIVERY">Delivery Staff</option>
+        </select>
+        {err && <p className="text-xs text-rose-400">{err}</p>}
+        <button type="submit" disabled={saving} className="btn-primary w-full">
+          {saving ? 'Adding...' : 'Add Staff'}
+        </button>
+      </form>
+
+      <div className="grid gap-4 self-start sm:grid-cols-2 xl:col-span-8">
+        {staff.map((u) => (
+          <div key={u.id} className="card-surface p-5">
+            <div className="flex items-center gap-2 text-caramel">
+              <Shield className="h-4 w-4" />
+              <span className="text-[11px] font-bold uppercase tracking-wider">{u.role}</span>
+            </div>
+            <p className="mt-2 font-serif text-2xl text-warmwhite">{u.fullName}</p>
+            <p className="text-xs text-mutedgrey">{u.email}</p>
           </div>
-          <p className="mt-2 font-serif text-2xl text-warmwhite">{u.fullName}</p>
-          <p className="text-xs text-mutedgrey">{u.email}</p>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const NotificationsModule: React.FC<{ notifications: AdminNotification[] }> = ({ notifications }) => (
   <div className="space-y-3">

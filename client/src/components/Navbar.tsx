@@ -39,6 +39,7 @@ export const Navbar: React.FC = () => {
   const navLinks = [
     { label: 'Home', to: '/' },
     { label: 'Explore Menu', to: '/menu' },
+    { label: 'Book Table', to: '/bookings' },
     { label: 'About Us', to: '/#about' },
     { label: 'Contact', to: '/#contact' },
   ];

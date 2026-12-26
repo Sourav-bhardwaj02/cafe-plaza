@@ -80,7 +80,7 @@ const STATUS_OPTIONS = [
 ];
 
 const NAV_ITEMS = [
-  { key: 'dashboard', path: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { key: 'dashboard', path: '/admin/dashboard', label: 'Dashboard & Analytics', icon: LayoutDashboard },
   { key: 'orders', path: '/admin/orders', label: 'Orders', icon: ClipboardList },
   { key: 'menu', path: '/admin/menu', label: 'Menu Management', icon: Coffee },
   { key: 'categories', path: '/admin/categories', label: 'Categories', icon: FolderTree },
@@ -94,7 +94,6 @@ const NAV_ITEMS = [
   { key: 'coupons', path: '/admin/coupons', label: 'Coupons & Offers', icon: Tag },
   { key: 'reviews', path: '/admin/reviews', label: 'Reviews', icon: MessageSquare },
   { key: 'staff', path: '/admin/staff', label: 'Staff & Roles', icon: UserCog },
-  { key: 'analytics', path: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   { key: 'notifications', path: '/admin/notifications', label: 'Notifications', icon: Bell },
   { key: 'content', path: '/admin/content', label: 'Website Content', icon: FileText },
   { key: 'settings', path: '/admin/settings', label: 'Settings', icon: SettingsIcon },
@@ -121,7 +120,13 @@ export const AdminPage: React.FC = () => {
 
   const segment = location.pathname.split('/')[2] || 'dashboard';
   const normalizedSegment =
-    segment === 'bookings' ? 'reservations' : segment === 'offers' ? 'coupons' : segment;
+    segment === 'bookings'
+      ? 'reservations'
+      : segment === 'offers'
+        ? 'coupons'
+        : segment === 'analytics'
+          ? 'dashboard'
+          : segment;
   const activeKey = NAV_ITEMS.some((n) => n.key === normalizedSegment)
     ? normalizedSegment
     : 'dashboard';
@@ -138,10 +143,16 @@ export const AdminPage: React.FC = () => {
       totalCustomers: number;
       pendingOrders: number;
       completedOrders: number;
+      cancelledOrders?: number;
+      avgOrderValue?: number;
+      activeReservations?: number;
+      lowStockCount?: number;
     };
     popularProducts: Array<{ name: string; count: number; revenue: number }>;
     paymentMethods: Array<{ name: string; value: number }>;
+    orderingModeSplit?: Array<{ name: string; value: number }>;
     revenueTrend: Array<{ day: string; revenue: number; orders: number }>;
+    lowStockItems?: InventoryItem[];
   } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -545,15 +556,18 @@ export const AdminPage: React.FC = () => {
           )}
 
           {/* DASHBOARD & ANALYTICS */}
-          {(activeKey === 'dashboard' || activeKey === 'analytics') && overview && (
+          {activeKey === 'dashboard' && overview && (
             <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
-                  { label: 'Total Orders', value: overview.stats.totalOrders },
                   { label: "Today's Revenue", value: formatINR(overview.stats.todaysRevenue) },
-                  { label: 'Customers', value: overview.stats.totalCustomers },
+                  { label: 'Total Revenue', value: formatINR(overview.stats.totalRevenue) },
+                  { label: 'Avg Order Value', value: formatINR(overview.stats.avgOrderValue || 0) },
+                  { label: 'Total Orders', value: overview.stats.totalOrders },
                   { label: 'Pending Orders', value: overview.stats.pendingOrders },
-                  { label: 'Completed', value: overview.stats.completedOrders },
+                  { label: 'Completed Orders', value: overview.stats.completedOrders },
+                  { label: 'Active Reservations', value: overview.stats.activeReservations || 0 },
+                  { label: 'Low Stock Alerts', value: overview.stats.lowStockCount || 0 },
                 ].map((s) => (
                   <div key={s.label} className="card-surface p-5">
                     <p className="text-xs text-mutedgrey">{s.label}</p>
@@ -586,7 +600,7 @@ export const AdminPage: React.FC = () => {
 
                 <div className="card-surface p-6 xl:col-span-4">
                   <h3 className="font-serif text-2xl text-warmwhite">Payment Split</h3>
-                  <div className="mt-4 h-60">
+                  <div className="mt-4 h-56">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
@@ -603,6 +617,62 @@ export const AdminPage: React.FC = () => {
                         <Tooltip />
                       </PieChart>
                     </ResponsiveContainer>
+                  </div>
+                  {overview.orderingModeSplit && (
+                    <div className="mt-3 space-y-1.5 border-t border-cream/10 pt-3 text-xs">
+                      <p className="font-semibold uppercase tracking-wider text-mutedgrey">Ordering Modes</p>
+                      {overview.orderingModeSplit.map((m) => (
+                        <div key={m.name} className="flex justify-between">
+                          <span className="text-cream/80">{m.name}</span>
+                          <span className="font-semibold text-caramel">{m.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Extra Live Business Widgets */}
+              <div className="grid gap-6 lg:grid-cols-3">
+                <div className="card-surface p-5">
+                  <h4 className="font-serif text-xl text-warmwhite">Popular Products</h4>
+                  <div className="mt-3 space-y-2 text-xs">
+                    {overview.popularProducts.map((p) => (
+                      <div key={p.name} className="flex justify-between border-b border-cream/5 pb-2">
+                        <span className="text-cream/85">{p.name}</span>
+                        <span className="font-semibold text-caramel">{p.count} sold</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="card-surface p-5">
+                  <h4 className="font-serif text-xl text-warmwhite">Low Stock Watch</h4>
+                  <div className="mt-3 space-y-2 text-xs">
+                    {(overview.lowStockItems || []).length === 0 ? (
+                      <p className="text-emerald-400">All ingredients healthy!</p>
+                    ) : (
+                      (overview.lowStockItems || []).map((i) => (
+                        <div key={i.id} className="flex justify-between border-b border-cream/5 pb-2">
+                          <span className="text-cream/85">{i.name}</span>
+                          <span className="font-semibold text-rose-400">
+                            {i.quantity} {i.unit}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="card-surface p-5">
+                  <h4 className="font-serif text-xl text-warmwhite">Latest Activity</h4>
+                  <div className="mt-3 space-y-2 text-xs">
+                    {activityLogs.slice(0, 5).map((l) => (
+                      <div key={l.id} className="border-b border-cream/5 pb-2">
+                        <span className="font-mono text-caramel">{l.action}</span>{' '}
+                        <span className="text-cream/80">— {l.target}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -783,7 +853,7 @@ export const AdminPage: React.FC = () => {
           {/* MENU ITEMS */}
           {activeKey === 'menu' && (
             <div className="grid gap-6 xl:grid-cols-12">
-              <form onSubmit={addProduct} className="card-surface space-y-3 p-6 xl:col-span-4">
+              <form onSubmit={addProduct} className="card-surface space-y-3 self-start p-6 xl:sticky xl:top-6 xl:col-span-4">
                 <h3 className="flex items-center gap-2 font-serif text-2xl text-warmwhite">
                   <Plus className="h-5 w-5 text-caramel" /> Create Product
                 </h3>
@@ -849,7 +919,7 @@ export const AdminPage: React.FC = () => {
                 </button>
               </form>
 
-              <div className="space-y-3 xl:col-span-8">
+              <div className="max-h-[75vh] space-y-3 overflow-y-auto pr-1 xl:col-span-8">
                 {products.map((p) => (
                   <div
                     key={p.id}
@@ -961,7 +1031,7 @@ export const AdminPage: React.FC = () => {
           {/* CUSTOMIZATIONS */}
           {activeKey === 'customizations' && (
             <div className="grid gap-6 xl:grid-cols-12">
-              <form onSubmit={addGroup} className="card-surface space-y-3 p-6 xl:col-span-4">
+              <form onSubmit={addGroup} className="card-surface space-y-3 self-start p-6 xl:sticky xl:top-6 xl:col-span-4">
                 <h3 className="font-serif text-2xl text-warmwhite">New Customization Group</h3>
                 <input
                   required
@@ -1016,7 +1086,7 @@ export const AdminPage: React.FC = () => {
                 </button>
               </form>
 
-              <div className="space-y-4 xl:col-span-8">
+              <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1 xl:col-span-8">
                 {groups.map((g) => (
                   <div key={g.id} className="card-surface p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1184,7 +1254,7 @@ export const AdminPage: React.FC = () => {
                   Create Offer
                 </button>
               </form>
-              <div className="space-y-3 xl:col-span-8">
+              <div className="max-h-[75vh] space-y-3 overflow-y-auto pr-1 xl:col-span-8">
                 {coupons.map((c) => (
                   <div key={c.id} className="card-surface flex items-center justify-between p-5">
                     <div>
@@ -1217,7 +1287,7 @@ export const AdminPage: React.FC = () => {
           {activeKey === 'reviews' && (
             <ReviewsModule reviews={adminReviews} onRefresh={loadAll} />
           )}
-          {activeKey === 'staff' && <StaffRolesModule staff={staffUsers} />}
+          {activeKey === 'staff' && <StaffRolesModule staff={staffUsers} onRefresh={loadAll} />}
           {activeKey === 'notifications' && (
             <NotificationsModule notifications={notifications} />
           )}

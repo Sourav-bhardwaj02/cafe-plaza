@@ -175,15 +175,15 @@ export const CoffeeCup: React.FC<{
     return new THREE.LatheGeometry(pts, 72);
   }, []);
 
-  // Subtle slow commercial product rotation + mouse parallax
+  // Subtle slow commercial product rotation + mouse parallax (kept solidly on tabletop!)
   useFrame((state) => {
     const t = state.clock.getElapsedTime();
     if (rootRef.current) {
       const targetY = -0.35 + t * 0.11 + state.pointer.x * 0.28 + scrollProgress * 1.1;
-      const targetX = 0.06 - state.pointer.y * 0.1 + scrollProgress * 0.22;
+      const targetX = 0.04 - state.pointer.y * 0.08 + scrollProgress * 0.14;
       rootRef.current.rotation.y = THREE.MathUtils.lerp(rootRef.current.rotation.y, targetY, 0.045);
       rootRef.current.rotation.x = THREE.MathUtils.lerp(rootRef.current.rotation.x, targetX, 0.045);
-      rootRef.current.position.y = -0.45 - scrollProgress * 0.55;
+      rootRef.current.position.y = -0.42;
     }
   });
 

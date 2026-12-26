@@ -1,6 +1,6 @@
 import React, { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { ContactShadows, Environment, Lightformer, Sparkles } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer, MeshReflectorMaterial, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import {
@@ -534,7 +534,7 @@ export const OrderConfirmation3D: React.FC<{ onComplete?: () => void }> = ({ onC
     <div className="h-[340px] w-full sm:h-[400px]">
       <SceneErrorBoundary fallback={fallback}>
         <Canvas
-          shadows
+          shadows="soft"
           dpr={[1, 1.5]}
           camera={{ position: [0, 0.55, 6.2], fov: 38 }}
           onCreated={({ gl }) => {
@@ -566,11 +566,26 @@ export const OrderConfirmation3D: React.FC<{ onComplete?: () => void }> = ({ onC
           <directionalLight position={[-4.5, 2.8, -2.5]} intensity={2.2} color="#d8a25f" />
           <directionalLight position={[2.2, 1.2, 3.8]} intensity={0.65} color="#f5ebdd" />
           <ConfirmationStage onComplete={onComplete} />
-          <ContactShadows position={[0, -2.15, 0]} opacity={0.55} scale={7.5} blur={2.6} far={4} color="#090503" />
-          <Environment resolution={256} frames={1} environmentIntensity={0.65}>
-            <Lightformer form="rect" intensity={2.4} color="#fff2de" position={[0, 5.5, 2.5]} scale={[9, 4, 1]} target={[0, 0, 0]} />
-            <Lightformer form="circle" intensity={2.0} color="#d39e60" position={[-5, 2.2, 2]} scale={4.2} target={[0, 0, 0]} />
-            <Lightformer form="rect" intensity={1.5} color="#F5EBDD" position={[5, 3, -2]} scale={[6, 6, 1]} target={[0, 0, 0]} />
+          {/* Glossy Planar Reflection Studio Floor */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.18, 0]} receiveShadow>
+            <circleGeometry args={[6, 64]} />
+            <MeshReflectorMaterial
+              mirror={0.38}
+              blur={[240, 80]}
+              resolution={256}
+              mixBlur={0.9}
+              mixStrength={0.8}
+              roughness={0.52}
+              color="#170f0a"
+              metalness={0.3}
+            />
+          </mesh>
+          <ContactShadows position={[0, -2.15, 0]} opacity={0.62} scale={7.5} blur={3.1} far={4} color="#090503" />
+          <Environment resolution={512} frames={1} environmentIntensity={0.85}>
+            <Lightformer form="rect" intensity={3.0} color="#fff2de" position={[0, 5.5, 2.5]} scale={[11, 5, 1]} target={[0, 0, 0]} />
+            <Lightformer form="circle" intensity={2.6} color="#d8a25f" position={[-5, 2.4, 2]} scale={4.6} target={[0, 0, 0]} />
+            <Lightformer form="rect" intensity={2.0} color="#F5EBDD" position={[5, 3, -2]} scale={[6, 6, 1]} target={[0, 0, 0]} />
+            <Lightformer form="ring" intensity={1.1} color="#9c6838" position={[0, -3.5, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={8} />
           </Environment>
         </Canvas>
       </SceneErrorBoundary>

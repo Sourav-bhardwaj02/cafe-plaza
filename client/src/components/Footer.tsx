@@ -54,6 +54,7 @@ export const Footer: React.FC = () => {
             <ul className="mt-4 space-y-2.5 text-sm text-mutedgrey">
               <li><Link to="/" className="transition hover:text-caramel">Home</Link></li>
               <li><Link to="/menu" className="transition hover:text-caramel">Explore Menu</Link></li>
+              <li><Link to="/bookings" className="transition hover:text-caramel">Book a Table</Link></li>
               <li><Link to="/track" className="transition hover:text-caramel">Track Order</Link></li>
               <li><Link to="/profile" className="transition hover:text-caramel">My Account</Link></li>
               <li><Link to="/admin" className="transition hover:text-caramel">Admin Dashboard</Link></li>

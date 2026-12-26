@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import bcrypt from 'bcryptjs';
 import { db, genId, logActivity } from '../db.js';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
 
@@ -328,7 +329,7 @@ router.get('/customizations', (_req, res) => {
   res.json({ groups: db.get().customizationGroups });
 });
 
-router.post('/customizations', (req, res) => {
+router.post('/customizations', (req: AuthRequest, res) => {
   const b = req.body || {};
   if (!b.name) {
     res.status(400).json({ error: 'Group name is required' });
@@ -353,7 +354,8 @@ router.post('/customizations', (req, res) => {
         }))
       : [],
   };
-  store.customizationGroups.push(group);
+  store.customizationGroups.unshift(group);
+  logActivity(req.user?.email || 'admin', 'CREATE_CUSTOMIZATION', group.name);
   db.save();
   res.status(201).json({ group });
 });
@@ -636,6 +638,50 @@ router.get('/staff', (_req, res) => {
     .filter((u) => u.role !== 'CUSTOMER')
     .map(({ passwordHash: _pw, ...u }) => u);
   res.json({ staff });
+});
+
+router.post('/staff', async (req: AuthRequest, res) => {
+  const { fullName, email, phone, password, role = 'ADMIN' } = req.body || {};
+  if (!fullName || !email || !password || String(password).length < 6) {
+    res.status(400).json({ error: 'Name, email, and password (6+ chars) are required' });
+    return;
+  }
+  const store = db.get();
+  const normalized = String(email).trim().toLowerCase();
+  if (store.users.some((u) => u.email.toLowerCase() === normalized)) {
+    res.status(409).json({ error: 'A user with this email already exists' });
+    return;
+  }
+  const allowedRole = role === 'DELIVERY' ? 'DELIVERY' : 'ADMIN';
+  const now = new Date().toISOString();
+  const user = {
+    id: genId('usr'),
+    fullName: String(fullName).trim(),
+    email: normalized,
+    phone: phone ? String(phone).trim() : undefined,
+    passwordHash: await bcrypt.hash(String(password), 10),
+    role: allowedRole as 'ADMIN' | 'DELIVERY',
+    isActive: true,
+    favouriteIds: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.users.unshift(user);
+  if (allowedRole === 'DELIVERY') {
+    store.deliveryPersonnel.push({
+      id: genId('dp'),
+      userId: user.id,
+      fullName: user.fullName,
+      phone: user.phone || '+91 98200 00000',
+      vehicleType: 'Electric Scooter',
+      vehicleNo: 'MH-02-NEW',
+      isAvailable: true,
+    });
+  }
+  logActivity(req.user?.email || 'admin', 'ADD_STAFF', user.email, `Role: ${allowedRole}`);
+  db.save();
+  const { passwordHash: _pw, ...safe } = user;
+  res.status(201).json({ staffMember: safe });
 });
 
 // Notifications Center (live computed alerts + stored notifications)
