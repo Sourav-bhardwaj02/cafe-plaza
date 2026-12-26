@@ -2,24 +2,46 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
+  Bell,
   Bike,
   CalendarDays,
   ClipboardList,
   Coffee,
   CreditCard,
   Download,
+  FileText,
   FolderTree,
+  History,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
+  Package,
   Plus,
   Search,
   Settings as SettingsIcon,
   Shield,
   Sliders,
+  Table2,
   Tag,
   Trash2,
+  UserCog,
   Users,
 } from 'lucide-react';
+import {
+  ActivityLogsModule,
+  ContentModule,
+  InventoryModule,
+  NotificationsModule,
+  ReviewsModule,
+  StaffRolesModule,
+  TablesFloorPlanModule,
+  type ActivityLog,
+  type AdminNotification,
+  type AdminReview,
+  type FloorTable,
+  type InventoryItem,
+  type SiteContent,
+} from '../components/AdminModules';
 import {
   Bar,
   BarChart,
@@ -60,16 +82,23 @@ const STATUS_OPTIONS = [
 const NAV_ITEMS = [
   { key: 'dashboard', path: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'orders', path: '/admin/orders', label: 'Orders', icon: ClipboardList },
-  { key: 'bookings', path: '/admin/bookings', label: 'Bookings', icon: CalendarDays },
-  { key: 'customers', path: '/admin/customers', label: 'Customers', icon: Users },
-  { key: 'menu', path: '/admin/menu', label: 'Menu Items', icon: Coffee },
+  { key: 'menu', path: '/admin/menu', label: 'Menu Management', icon: Coffee },
   { key: 'categories', path: '/admin/categories', label: 'Categories', icon: FolderTree },
   { key: 'customizations', path: '/admin/customizations', label: 'Customizations', icon: Sliders },
+  { key: 'reservations', path: '/admin/reservations', label: 'Reservations', icon: CalendarDays },
+  { key: 'tables', path: '/admin/tables', label: 'Tables', icon: Table2 },
+  { key: 'customers', path: '/admin/customers', label: 'Customers', icon: Users },
   { key: 'payments', path: '/admin/payments', label: 'Payments', icon: CreditCard },
   { key: 'delivery', path: '/admin/delivery', label: 'Delivery', icon: Bike },
-  { key: 'offers', path: '/admin/offers', label: 'Offers', icon: Tag },
+  { key: 'inventory', path: '/admin/inventory', label: 'Inventory', icon: Package },
+  { key: 'coupons', path: '/admin/coupons', label: 'Coupons & Offers', icon: Tag },
+  { key: 'reviews', path: '/admin/reviews', label: 'Reviews', icon: MessageSquare },
+  { key: 'staff', path: '/admin/staff', label: 'Staff & Roles', icon: UserCog },
   { key: 'analytics', path: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+  { key: 'notifications', path: '/admin/notifications', label: 'Notifications', icon: Bell },
+  { key: 'content', path: '/admin/content', label: 'Website Content', icon: FileText },
   { key: 'settings', path: '/admin/settings', label: 'Settings', icon: SettingsIcon },
+  { key: 'activity-logs', path: '/admin/activity-logs', label: 'Activity Logs', icon: History },
 ] as const;
 
 type PaymentRow = {
@@ -91,7 +120,11 @@ export const AdminPage: React.FC = () => {
   const navigate = useNavigate();
 
   const segment = location.pathname.split('/')[2] || 'dashboard';
-  const activeKey = NAV_ITEMS.some((n) => n.key === segment) ? segment : 'dashboard';
+  const normalizedSegment =
+    segment === 'bookings' ? 'reservations' : segment === 'offers' ? 'coupons' : segment;
+  const activeKey = NAV_ITEMS.some((n) => n.key === normalizedSegment)
+    ? normalizedSegment
+    : 'dashboard';
 
   const [loginEmail, setLoginEmail] = useState('admin@plazacafe.in');
   const [loginPass, setLoginPass] = useState('');
@@ -166,35 +199,68 @@ export const AdminPage: React.FC = () => {
     minOrderValue: '399',
   });
 
+  const [loadingAdmin, setLoadingAdmin] = useState(false);
+  const [adminError, setAdminError] = useState<string | null>(null);
+  const [floorTables, setFloorTables] = useState<FloorTable[]>([]);
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [adminReviews, setAdminReviews] = useState<AdminReview[]>([]);
+  const [staffUsers, setStaffUsers] = useState<Array<{ id: string; fullName: string; email: string; role: string }>>([]);
+  const [notifications, setNotifications] = useState<AdminNotification[]>([]);
+  const [siteContent, setSiteContent] = useState<SiteContent | null>(null);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+
   const loadAll = async () => {
-    try {
-      const [ov, ord, menu, cats, grp, pay, cpn, cust, stf, set, resv] = await Promise.all([
-        api<typeof overview>('/api/admin/overview'),
-        api<{ orders: Order[] }>('/api/admin/orders'),
-        api<{ products: Product[]; categories: Category[] }>('/api/admin/products'),
-        api<{ categories: Category[] }>('/api/admin/categories'),
-        api<{ groups: CustomizationGroup[] }>('/api/admin/customizations'),
-        api<{ payments: PaymentRow[] }>('/api/admin/payments'),
-        api<{ coupons: Coupon[] }>('/api/admin/coupons'),
-        api<{ customers: typeof customers }>('/api/admin/customers'),
-        api<{ staff: typeof staff }>('/api/admin/delivery-staff'),
-        api<{ settings: Settings }>('/api/admin/settings'),
-        api<{ reservations: typeof reservations }>('/api/admin/reservations'),
-      ]);
-      setOverview(ov);
-      setOrders(ord.orders);
-      setProducts(menu.products);
-      setCategories(cats.categories);
-      setGroups(grp.groups);
-      setPayments(pay.payments);
-      setCoupons(cpn.coupons);
-      setCustomers(cust.customers);
-      setStaff(stf.staff);
-      setSettings(set.settings);
-      setReservations(resv.reservations);
-    } catch {
-      // ignore if unauthenticated
+    setLoadingAdmin(true);
+    setAdminError(null);
+    const results = await Promise.allSettled([
+      api<NonNullable<typeof overview>>('/api/admin/overview'),
+      api<{ orders: Order[] }>('/api/admin/orders'),
+      api<{ products: Product[]; categories: Category[] }>('/api/admin/products'),
+      api<{ categories: Category[] }>('/api/admin/categories'),
+      api<{ groups: CustomizationGroup[] }>('/api/admin/customizations'),
+      api<{ payments: PaymentRow[] }>('/api/admin/payments'),
+      api<{ coupons: Coupon[] }>('/api/admin/coupons'),
+      api<{ customers: typeof customers }>('/api/admin/customers'),
+      api<{ staff: typeof staff }>('/api/admin/delivery-staff'),
+      api<{ settings: Settings }>('/api/admin/settings'),
+      api<{ reservations: typeof reservations }>('/api/admin/reservations'),
+      api<{ tables: FloorTable[] }>('/api/admin/tables'),
+      api<{ inventory: InventoryItem[] }>('/api/admin/inventory'),
+      api<{ reviews: AdminReview[] }>('/api/admin/reviews'),
+      api<{ staff: typeof staffUsers }>('/api/admin/staff'),
+      api<{ notifications: AdminNotification[] }>('/api/admin/notifications'),
+      api<{ content: SiteContent }>('/api/admin/content'),
+      api<{ logs: ActivityLog[] }>('/api/admin/activity-logs'),
+    ]);
+
+    const [ov, ord, menu, cats, grp, pay, cpn, cust, stf, set, resv, tbls, inv, revs, su, notifs, cnt, logs] = results;
+    const failures: string[] = [];
+
+    if (ov.status === 'fulfilled') setOverview(ov.value); else failures.push('overview');
+    if (ord.status === 'fulfilled') setOrders(ord.value.orders || []); else failures.push('orders');
+    if (menu.status === 'fulfilled') setProducts(menu.value.products || []); else failures.push('menu');
+    if (cats.status === 'fulfilled') setCategories(cats.value.categories || []); else failures.push('categories');
+    if (grp.status === 'fulfilled') setGroups(grp.value.groups || []); else failures.push('customizations');
+    if (pay.status === 'fulfilled') setPayments(pay.value.payments || []); else failures.push('payments');
+    if (cpn.status === 'fulfilled') setCoupons(cpn.value.coupons || []); else failures.push('coupons');
+    if (cust.status === 'fulfilled') setCustomers(cust.value.customers || []); else failures.push('customers');
+    if (stf.status === 'fulfilled') setStaff(stf.value.staff || []); else failures.push('delivery');
+    if (set.status === 'fulfilled') setSettings(set.value.settings); else failures.push('settings');
+    if (resv.status === 'fulfilled') setReservations(resv.value.reservations || []); else failures.push('reservations');
+    if (tbls.status === 'fulfilled') setFloorTables(tbls.value.tables || []);
+    if (inv.status === 'fulfilled') setInventory(inv.value.inventory || []);
+    if (revs.status === 'fulfilled') setAdminReviews(revs.value.reviews || []);
+    if (su.status === 'fulfilled') setStaffUsers(su.value.staff || []);
+    if (notifs.status === 'fulfilled') setNotifications(notifs.value.notifications || []);
+    if (cnt.status === 'fulfilled') setSiteContent(cnt.value.content);
+    if (logs.status === 'fulfilled') setActivityLogs(logs.value.logs || []);
+
+    if (failures.length > 0) {
+      setAdminError(
+        `Could not load: ${failures.join(', ')}. Make sure the latest server is running on port 5000.`,
+      );
     }
+    setLoadingAdmin(false);
   };
 
   useEffect(() => {
@@ -457,6 +523,27 @@ export const AdminPage: React.FC = () => {
         </header>
 
         <main className="p-6">
+          {adminError && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+              <span>{adminError}</span>
+              <button
+                type="button"
+                onClick={loadAll}
+                className="rounded-full bg-caramel px-3 py-1 font-semibold text-coffee"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {loadingAdmin && !overview && (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-24 animate-pulse rounded-2xl bg-espresso/40" />
+              ))}
+            </div>
+          )}
+
           {/* DASHBOARD & ANALYTICS */}
           {(activeKey === 'dashboard' || activeKey === 'analytics') && overview && (
             <div className="space-y-6">
@@ -590,7 +677,7 @@ export const AdminPage: React.FC = () => {
           )}
 
           {/* BOOKINGS / RESERVATIONS */}
-          {activeKey === 'bookings' && (
+          {activeKey === 'reservations' && (
             <div className="space-y-4">
               {reservations.length === 0 ? (
                 <div className="card-surface p-10 text-center text-sm text-mutedgrey">
@@ -1057,7 +1144,7 @@ export const AdminPage: React.FC = () => {
           )}
 
           {/* OFFERS */}
-          {activeKey === 'offers' && (
+          {activeKey === 'coupons' && (
             <div className="grid gap-6 xl:grid-cols-12">
               <form
                 onSubmit={async (e) => {
@@ -1120,6 +1207,24 @@ export const AdminPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          {activeKey === 'tables' && (
+            <TablesFloorPlanModule tables={floorTables} onRefresh={loadAll} />
+          )}
+          {activeKey === 'inventory' && (
+            <InventoryModule inventory={inventory} onRefresh={loadAll} />
+          )}
+          {activeKey === 'reviews' && (
+            <ReviewsModule reviews={adminReviews} onRefresh={loadAll} />
+          )}
+          {activeKey === 'staff' && <StaffRolesModule staff={staffUsers} />}
+          {activeKey === 'notifications' && (
+            <NotificationsModule notifications={notifications} />
+          )}
+          {activeKey === 'content' && (
+            <ContentModule content={siteContent} onRefresh={loadAll} />
+          )}
+          {activeKey === 'activity-logs' && <ActivityLogsModule logs={activityLogs} />}
 
           {/* SETTINGS */}
           {activeKey === 'settings' && settings && (

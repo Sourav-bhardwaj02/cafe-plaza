@@ -53,10 +53,61 @@ const defaultTables: DiningTableRecord[] = [
   { id: 'tbl_8', tableNumber: 'T8', name: 'Private Tasting Room', capacity: 8, zone: 'Private', isActive: true },
 ];
 
+export interface InventoryItemRecord {
+  id: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  lowStockThreshold: number;
+  supplier: string;
+  lastUpdated: string;
+}
+
+export interface ActivityLogRecord {
+  id: string;
+  adminEmail: string;
+  action: string;
+  target: string;
+  details?: string;
+  createdAt: string;
+}
+
+export interface SiteContentRecord {
+  heroLabel: string;
+  heroHeading: string;
+  heroSubheading: string;
+  promoBanner: string;
+  aboutStory: string;
+  instagramUrl: string;
+  twitterUrl: string;
+}
+
+const defaultInventory: InventoryItemRecord[] = [
+  { id: 'inv_1', name: 'Chikmagalur Arabica Beans', unit: 'kg', quantity: 14.5, lowStockThreshold: 5, supplier: 'Estates Roasters', lastUpdated: new Date().toISOString() },
+  { id: 'inv_2', name: 'Oat Milk Barista Edition', unit: 'L', quantity: 8, lowStockThreshold: 10, supplier: 'Urban Pantry', lastUpdated: new Date().toISOString() },
+  { id: 'inv_3', name: 'Sourdough Flour (00)', unit: 'kg', quantity: 22, lowStockThreshold: 8, supplier: 'Artisan Mills', lastUpdated: new Date().toISOString() },
+  { id: 'inv_4', name: 'Fresh Burrata Balls', unit: 'pcs', quantity: 6, lowStockThreshold: 12, supplier: 'Caseificio India', lastUpdated: new Date().toISOString() },
+  { id: 'inv_5', name: 'Brioche Burger Buns', unit: 'pcs', quantity: 42, lowStockThreshold: 15, supplier: 'Bandra Bakehouse', lastUpdated: new Date().toISOString() },
+  { id: 'inv_6', name: 'Belgian 70% Couverture', unit: 'kg', quantity: 3.5, lowStockThreshold: 4, supplier: 'ChocoCraft Imports', lastUpdated: new Date().toISOString() },
+];
+
+const defaultSiteContent: SiteContentRecord = {
+  heroLabel: 'YOUR DAILY DOSE OF HAPPINESS',
+  heroHeading: 'GOOD FOOD. GREAT MOOD.',
+  heroSubheading: 'Freshly prepared, beautifully served. Experience your favourite flavours at Plaza Cafe.',
+  promoBanner: 'Use code PLAZA20 for 20% off your first online order!',
+  aboutStory: 'Born from a love for Japanese minimalist coffee bars and warm European bistros, PLAZA CAFE brings together precision roasting, honest ingredients, and serene design.',
+  instagramUrl: 'https://instagram.com',
+  twitterUrl: 'https://twitter.com',
+};
+
 export type StoreData = ReturnType<typeof createSeedData> & {
   customizationGroups: CustomizationGroupRecord[];
   tables: DiningTableRecord[];
   reservations: ReservationRecord[];
+  inventory: InventoryItemRecord[];
+  activityLogs: ActivityLogRecord[];
+  siteContent: SiteContentRecord;
 };
 
 export type { CustomizationGroupRecord, SelectedCustomizationRecord };
@@ -78,6 +129,24 @@ class PlazaStore {
     }
     if (!Array.isArray(store.reservations)) {
       store.reservations = [];
+    }
+    if (!Array.isArray(store.inventory) || store.inventory.length === 0) {
+      store.inventory = structuredClone(defaultInventory);
+    }
+    if (!Array.isArray(store.activityLogs)) {
+      store.activityLogs = [
+        {
+          id: 'log_init_1',
+          adminEmail: 'system@plazacafe.in',
+          action: 'SYSTEM_BOOT',
+          target: 'Plaza Cafe Admin',
+          details: 'Admin management system initialized',
+          createdAt: new Date().toISOString(),
+        },
+      ];
+    }
+    if (!store.siteContent) {
+      store.siteContent = { ...defaultSiteContent };
     }
     store.products = store.products.map((p) => {
       const rec = p as typeof p & {
@@ -149,4 +218,25 @@ export const genId = (prefix: string) =>
 export const nextOrderNumber = () => {
   const count = db.get().orders.length + 1001;
   return `PLZ-${new Date().getFullYear()}-${count}`;
+};
+
+export const logActivity = (
+  adminEmail: string,
+  action: string,
+  target: string,
+  details?: string,
+) => {
+  const store = db.get();
+  store.activityLogs.unshift({
+    id: genId('log'),
+    adminEmail: adminEmail || 'admin@plazacafe.in',
+    action,
+    target,
+    details,
+    createdAt: new Date().toISOString(),
+  });
+  if (store.activityLogs.length > 200) {
+    store.activityLogs = store.activityLogs.slice(0, 200);
+  }
+  db.save();
 };

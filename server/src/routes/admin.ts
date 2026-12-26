@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { db, genId } from '../db.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { db, genId, logActivity } from '../db.js';
+import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('ADMIN'));
@@ -20,6 +20,21 @@ router.get('/overview', (_req, res) => {
     (o) => !['DELIVERED', 'CANCELLED', 'REJECTED'].includes(o.status),
   ).length;
   const completedOrders = orders.filter((o) => o.status === 'DELIVERED').length;
+  const cancelledOrders = orders.filter((o) => {
+    const st = o.status as string;
+    return st === 'CANCELLED' || st === 'REJECTED';
+  }).length;
+  const avgOrderValue = paidOrders.length > 0 ? Math.round(totalRevenue / paidOrders.length) : 0;
+  const activeReservations = store.reservations.filter(
+    (r) => r.status === 'CONFIRMED' || r.status === 'SEATED',
+  ).length;
+  const lowStockCount = store.inventory.filter((i) => i.quantity <= i.lowStockThreshold).length;
+
+  const orderingModeSplit = [
+    { name: 'Dine In', value: activeReservations },
+    { name: 'Takeaway', value: orders.filter((o) => (o.orderType as string) === 'PICKUP').length },
+    { name: 'Home Delivery', value: orders.filter((o) => (o.orderType as string) === 'DELIVERY').length },
+  ];
 
   const productCountMap = new Map<string, { name: string; count: number; revenue: number }>();
   for (const o of orders) {
@@ -57,10 +72,20 @@ router.get('/overview', (_req, res) => {
       totalCustomers: store.users.filter((u) => u.role === 'CUSTOMER').length,
       pendingOrders,
       completedOrders,
+      cancelledOrders,
+      avgOrderValue,
+      activeReservations,
+      lowStockCount,
     },
     popularProducts,
     paymentMethods,
+    orderingModeSplit,
     revenueTrend,
+    recentOrders: orders.slice(0, 5),
+    upcomingReservations: store.reservations.slice(0, 5),
+    recentReviews: store.reviews.slice(0, 4),
+    recentActivity: store.activityLogs.slice(0, 6),
+    lowStockItems: store.inventory.filter((i) => i.quantity <= i.lowStockThreshold),
   });
 });
 
@@ -477,6 +502,188 @@ router.patch('/reservations/:id/status', (req, res) => {
   reservation.updatedAt = new Date().toISOString();
   db.save();
   res.json({ reservation });
+});
+
+// Tables Management (Floor Plan CRUD)
+router.get('/tables', (_req, res) => {
+  const store = db.get();
+  const activeRes = store.reservations.filter(
+    (r) => r.status === 'CONFIRMED' || r.status === 'SEATED',
+  );
+  const tables = store.tables.map((t) => {
+    const seated = activeRes.find((r) => r.tableId === t.id && r.status === 'SEATED');
+    const reserved = activeRes.find((r) => r.tableId === t.id && r.status === 'CONFIRMED');
+    return {
+      ...t,
+      floorStatus: !t.isActive
+        ? 'UNAVAILABLE'
+        : seated
+          ? 'OCCUPIED'
+          : reserved
+            ? 'RESERVED'
+            : 'AVAILABLE',
+      activeBooking: seated || reserved || null,
+    };
+  });
+  res.json({ tables });
+});
+
+router.post('/tables', (req: AuthRequest, res) => {
+  const b = req.body || {};
+  if (!b.tableNumber || !b.name) {
+    res.status(400).json({ error: 'Table number and name required' });
+    return;
+  }
+  const table = {
+    id: genId('tbl'),
+    tableNumber: String(b.tableNumber).trim().toUpperCase(),
+    name: String(b.name).trim(),
+    capacity: Math.max(1, Number(b.capacity || 4)),
+    zone: String(b.zone || 'Main Hall'),
+    isActive: b.isActive !== false,
+  };
+  db.get().tables.push(table);
+  logActivity(req.user?.email || 'admin', 'CREATE_TABLE', table.tableNumber, table.name);
+  res.status(201).json({ table });
+});
+
+router.patch('/tables/:id', (req: AuthRequest, res) => {
+  const table = db.get().tables.find((t) => t.id === req.params.id);
+  if (!table) {
+    res.status(404).json({ error: 'Table not found' });
+    return;
+  }
+  Object.assign(table, req.body || {});
+  logActivity(req.user?.email || 'admin', 'UPDATE_TABLE', table.tableNumber);
+  res.json({ table });
+});
+
+router.delete('/tables/:id', (req: AuthRequest, res) => {
+  const store = db.get();
+  store.tables = store.tables.filter((t) => t.id !== req.params.id);
+  logActivity(req.user?.email || 'admin', 'DELETE_TABLE', String(req.params.id));
+  res.json({ ok: true });
+});
+
+// Inventory Management
+router.get('/inventory', (_req, res) => {
+  res.json({ inventory: db.get().inventory });
+});
+
+router.post('/inventory', (req: AuthRequest, res) => {
+  const b = req.body || {};
+  if (!b.name) {
+    res.status(400).json({ error: 'Ingredient name required' });
+    return;
+  }
+  const item = {
+    id: genId('inv'),
+    name: String(b.name).trim(),
+    unit: String(b.unit || 'kg'),
+    quantity: Number(b.quantity || 0),
+    lowStockThreshold: Number(b.lowStockThreshold || 5),
+    supplier: String(b.supplier || 'Local Supplier'),
+    lastUpdated: new Date().toISOString(),
+  };
+  db.get().inventory.unshift(item);
+  logActivity(req.user?.email || 'admin', 'CREATE_INVENTORY', item.name, `${item.quantity} ${item.unit}`);
+  res.status(201).json({ item });
+});
+
+router.patch('/inventory/:id', (req: AuthRequest, res) => {
+  const item = db.get().inventory.find((i) => i.id === req.params.id);
+  if (!item) {
+    res.status(404).json({ error: 'Inventory item not found' });
+    return;
+  }
+  const b = req.body || {};
+  if (b.delta !== undefined) {
+    item.quantity = Math.max(0, Math.round((item.quantity + Number(b.delta)) * 100) / 100);
+  }
+  if (b.quantity !== undefined) item.quantity = Math.max(0, Number(b.quantity));
+  if (b.lowStockThreshold !== undefined) item.lowStockThreshold = Number(b.lowStockThreshold);
+  item.lastUpdated = new Date().toISOString();
+  logActivity(req.user?.email || 'admin', 'ADJUST_STOCK', item.name, `Now ${item.quantity} ${item.unit}`);
+  res.json({ item });
+});
+
+// Reviews Management
+router.get('/reviews', (_req, res) => {
+  res.json({ reviews: db.get().reviews });
+});
+
+router.patch('/reviews/:id', (req: AuthRequest, res) => {
+  const review = db.get().reviews.find((r) => r.id === req.params.id) as
+    | (typeof db.get extends () => { reviews: Array<infer R> } ? R : never) & {
+        adminReply?: string;
+        flagged?: boolean;
+      }
+    | undefined;
+  if (!review) {
+    res.status(404).json({ error: 'Review not found' });
+    return;
+  }
+  if (req.body?.adminReply !== undefined) review.adminReply = String(req.body.adminReply);
+  if (req.body?.flagged !== undefined) review.flagged = Boolean(req.body.flagged);
+  logActivity(req.user?.email || 'admin', 'UPDATE_REVIEW', review.authorName);
+  res.json({ review });
+});
+
+// Staff & Roles Directory
+router.get('/staff', (_req, res) => {
+  const store = db.get();
+  const staff = store.users
+    .filter((u) => u.role !== 'CUSTOMER')
+    .map(({ passwordHash: _pw, ...u }) => u);
+  res.json({ staff });
+});
+
+// Notifications Center (live computed alerts + stored notifications)
+router.get('/notifications', (_req, res) => {
+  const store = db.get();
+  const generated = [
+    ...store.orders
+      .filter((o) => {
+        const st = o.status as string;
+        return st === 'ORDER_PLACED' || st === 'PAYMENT_CONFIRMED';
+      })
+      .map((o) => ({
+        id: `n_ord_${o.id}`,
+        title: `New Order ${o.orderNumber}`,
+        message: `${o.customerName} placed an order worth ₹${o.totalAmount}`,
+        type: 'ORDER',
+        createdAt: o.createdAt,
+        isRead: false,
+      })),
+    ...store.inventory
+      .filter((i) => i.quantity <= i.lowStockThreshold)
+      .map((i) => ({
+        id: `n_inv_${i.id}`,
+        title: `Low Stock: ${i.name}`,
+        message: `Only ${i.quantity} ${i.unit} left (threshold: ${i.lowStockThreshold} ${i.unit})`,
+        type: 'INVENTORY',
+        createdAt: i.lastUpdated,
+        isRead: false,
+      })),
+  ];
+  res.json({ notifications: generated });
+});
+
+// Website Content Management
+router.get('/content', (_req, res) => {
+  res.json({ content: db.get().siteContent });
+});
+
+router.put('/content', (req: AuthRequest, res) => {
+  const store = db.get();
+  Object.assign(store.siteContent, req.body || {});
+  logActivity(req.user?.email || 'admin', 'UPDATE_CONTENT', 'Website Content');
+  res.json({ content: store.siteContent });
+});
+
+// Activity Audit Logs
+router.get('/activity-logs', (_req, res) => {
+  res.json({ logs: db.get().activityLogs });
 });
 
 // Settings
