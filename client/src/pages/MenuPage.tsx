@@ -14,9 +14,7 @@ export const MenuPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'book'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'book' : 'grid',
-  );
+  const [viewMode, setViewMode] = useState<'grid' | 'book'>('grid');
 
   const search = params.get('search') || '';
   const category = params.get('category') || 'all';
@@ -126,7 +124,7 @@ export const MenuPage: React.FC = () => {
         </div>
 
         {/* Secondary Filter Bar */}
-        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-cream/10 bg-[#1a110c] px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
+        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-cream/10 bg-espresso px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <SlidersHorizontal className="mr-0.5 h-3.5 w-3.5 shrink-0 text-caramel sm:h-4 sm:w-4" />
             {(['all', 'veg', 'non-veg'] as const).map((d) => (

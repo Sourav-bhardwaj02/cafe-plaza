@@ -40,7 +40,7 @@ export const CartDrawer: React.FC = () => {
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-            className="relative flex h-full w-full max-w-md flex-col border-l border-caramel/20 bg-[#170f0b] shadow-2xl"
+            className="relative flex h-full w-full max-w-md flex-col border-l border-caramel/20 bg-coffee shadow-2xl"
             aria-label="Shopping cart"
           >
             {/* Header */}
@@ -168,7 +168,7 @@ export const CartDrawer: React.FC = () => {
 
             {/* Footer Totals */}
             {items.length > 0 && (
-              <div className="border-t border-cream/10 bg-[#120b08] p-6">
+              <div className="border-t border-cream/10 bg-coffee p-6">
                 <form onSubmit={handleApplyCoupon} className="mb-4 flex gap-2">
                   <div className="relative flex-1">
                     <Tag className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-caramel" />

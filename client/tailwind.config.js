@@ -4,19 +4,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        espresso: '#27170F',
-        coffee: '#160F0B',
-        cream: '#F5EBDD',
-        caramel: '#BD8755',
-        warmwhite: '#FFF9F0',
-        mutedgrey: '#A49A8D',
+        espresso: 'rgb(var(--bg-espresso) / <alpha-value>)',
+        coffee: 'rgb(var(--bg-coffee) / <alpha-value>)',
+        cream: 'rgb(var(--fg-cream) / <alpha-value>)',
+        caramel: 'rgb(var(--accent-caramel) / <alpha-value>)',
+        warmwhite: 'rgb(var(--fg-warmwhite) / <alpha-value>)',
+        mutedgrey: 'rgb(var(--fg-muted) / <alpha-value>)',
       },
       fontFamily: {
         serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
         sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
       },
       backgroundImage: {
-        'radial-espresso': 'radial-gradient(circle at 50% 35%, #2f1b12 0%, #160F0B 72%)',
+        'radial-espresso': 'radial-gradient(circle at 50% 35%, rgb(var(--bg-espresso)) 0%, rgb(var(--bg-coffee)) 72%)',
       },
     },
   },

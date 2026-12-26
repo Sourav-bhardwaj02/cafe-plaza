@@ -4,7 +4,7 @@ export const LegalPage: React.FC<{ type: 'privacy' | 'terms' }> = ({ type }) => 
   const isPrivacy = type === 'privacy';
   return (
     <div className="min-h-screen bg-coffee px-4 pb-24 pt-28">
-      <div className="mx-auto max-w-3xl rounded-3xl border border-cream/10 bg-[#1a110c] p-8 sm:p-12">
+      <div className="mx-auto max-w-3xl rounded-3xl border border-cream/10 bg-espresso p-8 sm:p-12">
         <p className="text-xs font-semibold uppercase tracking-[0.28em] text-caramel">
           PLAZA CAFE Legal
         </p>

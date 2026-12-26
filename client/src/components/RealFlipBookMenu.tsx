@@ -291,7 +291,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
       {/* Physical 3D Book Stage — isolated stacking/paint context so PageFlip transforms never flicker fixed nav bars */}
       <div
         style={{ contain: 'layout', isolation: 'isolate' }}
-        className="relative z-0 flex items-center justify-center rounded-2xl border border-cream/10 bg-[#120b08]/80 px-1 py-4 shadow-[inset_0_0_50px_rgba(0,0,0,0.6)] sm:rounded-3xl sm:px-5 sm:py-7"
+        className="relative z-0 flex items-center justify-center rounded-2xl border border-cream/10 bg-coffee/80 px-1 py-4 shadow-[inset_0_0_50px_rgba(0,0,0,0.6)] sm:rounded-3xl sm:px-5 sm:py-7"
       >
         <div
           ref={bookContainerRef}
@@ -528,7 +528,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
-            className="fixed bottom-6 left-1/2 z-[75] flex -translate-x-1/2 items-center gap-3 rounded-full border border-caramel/50 bg-[#1c120c]/95 px-5 py-3 text-xs text-warmwhite shadow-2xl backdrop-blur"
+            className="fixed bottom-6 left-1/2 z-[75] flex -translate-x-1/2 items-center gap-3 rounded-full border border-caramel/50 bg-espresso/95 px-5 py-3 text-xs text-warmwhite shadow-2xl backdrop-blur"
           >
             <Check className="h-4 w-4 text-emerald-400" />
             <span>{toast}</span>

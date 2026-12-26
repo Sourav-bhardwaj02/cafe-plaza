@@ -69,7 +69,7 @@ export const PaymentSuccessPage: React.FC = () => {
 
           {/* Dynamic Order Summary Receipt */}
           {order && (
-            <div className="mt-8 space-y-3 rounded-3xl border border-caramel/30 bg-[#170f0b]/90 p-6 text-left shadow-2xl backdrop-blur">
+            <div className="mt-8 space-y-3 rounded-3xl border border-caramel/30 bg-coffee/90 p-6 text-left shadow-2xl backdrop-blur">
               <div className="flex items-center justify-between border-b border-cream/10 pb-3">
                 <span className="flex items-center gap-2 font-serif text-2xl text-warmwhite">
                   <Receipt className="h-4 w-4 text-caramel" /> Order Details

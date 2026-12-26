@@ -84,7 +84,7 @@ export const DeliveryPage: React.FC = () => {
       <div className="flex min-h-screen items-center justify-center bg-radial-espresso px-4 pt-24">
         <form
           onSubmit={handleLogin}
-          className="w-full max-w-md rounded-3xl border border-caramel/30 bg-[#1a110c] p-8 shadow-2xl"
+          className="w-full max-w-md rounded-3xl border border-caramel/30 bg-espresso p-8 shadow-2xl"
         >
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-espresso text-caramel ring-1 ring-caramel/40">
             <Bike className="h-5 w-5" />

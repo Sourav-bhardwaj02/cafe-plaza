@@ -595,7 +595,7 @@ export const CheckoutPage: React.FC = () => {
       {/* Sandbox Razorpay Modal */}
       {demoModal && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-md rounded-3xl border border-caramel/40 bg-[#1a110c] p-6 shadow-2xl">
+          <div className="relative w-full max-w-md rounded-3xl border border-caramel/40 bg-espresso p-6 shadow-2xl">
             <button
               type="button"
               onClick={() => setDemoModal(null)}

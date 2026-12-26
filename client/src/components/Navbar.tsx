@@ -1,15 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Coffee, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
+import { Coffee, Menu, Palette, Search, ShoppingBag, User, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
+
+const THEMES = [
+  { id: 'espresso', label: 'Espresso', swatch: '#BD8755', bg: '#160F0B' },
+  { id: 'matcha', label: 'Matcha', swatch: '#8FB57A', bg: '#0C1510' },
+  { id: 'mocha-rose', label: 'Mocha Rose', swatch: '#D48D96', bg: '#160E11' },
+  { id: 'daylight', label: 'Cream Light', swatch: '#A66831', bg: '#F6EFE6' },
+] as const;
 
 export const Navbar: React.FC = () => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem('plaza_theme') || 'espresso');
   const [searchText, setSearchText] = useState('');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('plaza_theme', theme);
+  }, [theme]);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -100,6 +114,53 @@ export const Navbar: React.FC = () => {
 
           {/* Right Controls */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* Theme Switcher */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setThemeOpen((v) => !v)}
+                aria-label="Switch theme"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-cream/15 text-cream/85 transition hover:border-caramel hover:text-caramel"
+              >
+                <Palette className="h-4 w-4" />
+              </button>
+              <AnimatePresence>
+                {themeOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                    className="absolute right-0 mt-2 w-44 rounded-2xl border border-caramel/30 bg-coffee/95 p-2 shadow-2xl backdrop-blur-xl"
+                  >
+                    <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-mutedgrey">
+                      Choose Theme
+                    </p>
+                    {THEMES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setTheme(t.id);
+                          setThemeOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs transition ${
+                          theme === t.id
+                            ? 'bg-caramel/20 font-semibold text-warmwhite'
+                            : 'text-cream/80 hover:bg-espresso'
+                        }`}
+                      >
+                        <span
+                          className="h-4 w-4 rounded-full border border-cream/30"
+                          style={{ background: `linear-gradient(135deg, ${t.bg} 50%, ${t.swatch} 50%)` }}
+                        />
+                        {t.label}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}

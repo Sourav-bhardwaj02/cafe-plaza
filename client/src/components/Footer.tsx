@@ -4,7 +4,7 @@ import { Clock, Coffee, Instagram, Mail, MapPin, Phone, Twitter } from 'lucide-r
 
 export const Footer: React.FC = () => {
   return (
-    <footer id="contact" className="border-t border-cream/10 bg-[#100a07] pt-20 pb-10">
+    <footer id="contact" className="border-t border-cream/10 bg-espresso pt-20 pb-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-12 lg:grid-cols-12">
           {/* Brand */}

@@ -78,7 +78,7 @@ export const AuthPage: React.FC = () => {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-radial-espresso px-4 pb-20 pt-28">
-      <div className="w-full max-w-md rounded-3xl border border-caramel/25 bg-[#1a110c]/95 p-8 shadow-2xl backdrop-blur">
+      <div className="w-full max-w-md rounded-3xl border border-caramel/25 bg-espresso/95 p-8 shadow-2xl backdrop-blur">
         <div className="text-center">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-caramel/40 bg-espresso text-caramel">
             <Coffee className="h-5 w-5" />

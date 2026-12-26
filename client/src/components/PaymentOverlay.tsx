@@ -110,7 +110,7 @@ export const PaymentOverlay: React.FC<{ state: PaymentAnimState }> = ({ state })
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.9 }}
-          className="w-full max-w-sm rounded-3xl border border-caramel/35 bg-[#1b120d] p-8 text-center shadow-2xl"
+          className="w-full max-w-sm rounded-3xl border border-caramel/35 bg-espresso p-8 text-center shadow-2xl"
         >
           <div className="mx-auto flex h-20 w-20 items-center justify-center">
             {state === 'SUCCESS' ? (

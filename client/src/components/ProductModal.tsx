@@ -98,7 +98,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product, onClose }) 
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 20 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-caramel/25 bg-[#1b120d] shadow-2xl md:flex-row"
+          className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-caramel/25 bg-espresso shadow-2xl md:flex-row"
         >
           <button
             type="button"
@@ -112,7 +112,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product, onClose }) 
           {/* Left Image */}
           <div className="relative h-52 shrink-0 overflow-hidden md:h-auto md:w-[40%]">
             <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#1b120d] via-transparent to-transparent md:bg-gradient-to-r" />
+            <div className="absolute inset-0 bg-gradient-to-t from-espresso via-transparent to-transparent md:bg-gradient-to-r" />
             <div className="absolute bottom-4 left-4 flex items-center gap-3 text-xs text-warmwhite">
               <span className="inline-flex items-center gap-1 rounded-full bg-coffee/85 px-3 py-1 backdrop-blur">
                 <Star className="h-3.5 w-3.5 fill-caramel text-caramel" />

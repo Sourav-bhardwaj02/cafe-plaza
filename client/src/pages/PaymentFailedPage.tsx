@@ -8,7 +8,7 @@ export const PaymentFailedPage: React.FC = () => {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-coffee px-4 pb-20 pt-28">
-      <div className="w-full max-w-md rounded-3xl border border-rose-500/35 bg-[#1b120d] p-8 text-center shadow-2xl">
+      <div className="w-full max-w-md rounded-3xl border border-rose-500/35 bg-espresso p-8 text-center shadow-2xl">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-rose-500/15 text-rose-400 ring-1 ring-rose-500/40">
           <AlertTriangle className="h-8 w-8" />
         </div>

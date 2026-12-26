@@ -35,7 +35,7 @@ export const MobileBottomNav: React.FC = () => {
         WebkitBackdropFilter: 'blur(22px)',
         backdropFilter: 'blur(22px)',
       }}
-      className="fixed inset-x-3 bottom-3 z-[60] rounded-2xl border border-caramel/25 bg-[#1b110c]/70 px-1.5 py-2 shadow-[0_14px_40px_rgba(0,0,0,0.65)] will-change-transform md:hidden"
+      className="fixed inset-x-3 bottom-3 z-[60] rounded-2xl border border-caramel/25 bg-espresso/70 px-1.5 py-2 shadow-[0_14px_40px_rgba(0,0,0,0.65)] will-change-transform md:hidden"
     >
       <div className="mx-auto grid max-w-md grid-cols-5">
         {links.map((item) => (

@@ -297,10 +297,10 @@ export const AdminPage: React.FC = () => {
 
   if (!user || user.role !== 'ADMIN' || segment === 'login') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0e0906] px-4">
+      <div className="flex min-h-screen items-center justify-center bg-coffee px-4">
         <form
           onSubmit={handleAdminLogin}
-          className="w-full max-w-md rounded-3xl border border-caramel/30 bg-[#17100b] p-8 shadow-2xl"
+          className="w-full max-w-md rounded-3xl border border-caramel/30 bg-espresso p-8 shadow-2xl"
         >
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-espresso text-caramel ring-1 ring-caramel/40">
             <Shield className="h-5 w-5" />
@@ -455,9 +455,9 @@ export const AdminPage: React.FC = () => {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#0f0a07] text-cream">
+    <div className="flex min-h-screen bg-coffee text-cream">
       {/* Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-cream/10 bg-[#140d09] lg:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-cream/10 bg-coffee lg:flex">
         <div className="border-b border-cream/10 px-6 py-5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-full border border-caramel/40 bg-espresso text-caramel">
@@ -510,7 +510,7 @@ export const AdminPage: React.FC = () => {
       {/* Main Content */}
       <div className="flex-1 overflow-x-hidden">
         {/* Topbar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-cream/10 bg-[#140d09]/80 px-6 py-4 backdrop-blur">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-cream/10 bg-coffee/80 px-6 py-4 backdrop-blur">
           <div>
             <p className="text-[10px] uppercase tracking-[0.26em] text-caramel">
               Management Console

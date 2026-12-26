@@ -304,7 +304,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* ==================== D. BEST SELLERS ==================== */}
-      <section className="border-y border-cream/5 bg-[#120b08] py-14 md:py-24">
+      <section className="border-y border-cream/5 bg-coffee py-14 md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
             <div>
@@ -415,7 +415,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* ==================== G. SPECIAL OFFERS ==================== */}
-      <section className="border-y border-cream/5 bg-[#120b08] py-14 md:py-24">
+      <section className="border-y border-cream/5 bg-coffee py-14 md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
             <div>
@@ -435,7 +435,7 @@ export const HomePage: React.FC = () => {
             {coupons.map((cpn) => (
               <div
                 key={cpn.id}
-                className="relative flex flex-col overflow-hidden rounded-3xl border border-caramel/25 bg-gradient-to-br from-espresso via-[#20140d] to-[#160F0B] p-7"
+                className="relative flex flex-col overflow-hidden rounded-3xl border border-caramel/25 bg-gradient-to-br from-espresso via-espresso to-coffee p-7"
               >
                 <span className="text-[10px] font-bold uppercase tracking-[0.26em] text-caramel">
                   {cpn.discountPercent}% Off Privilege
@@ -528,7 +528,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* ==================== I. TESTIMONIALS ==================== */}
-      <section className="border-t border-cream/5 bg-[#120b08] py-14 md:py-24">
+      <section className="border-t border-cream/5 bg-coffee py-14 md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-caramel">
