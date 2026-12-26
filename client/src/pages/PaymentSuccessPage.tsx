@@ -12,7 +12,8 @@ export const PaymentSuccessPage: React.FC = () => {
   const location = useLocation();
   const state = location.state as { order?: Order; isDemo?: boolean } | null;
   const [order, setOrder] = useState<Order | null>(state?.order || null);
-  const [playAnimation, setPlayAnimation] = useState(false);
+  const [playAnimation, setPlayAnimation] = useState(true);
+  const [animKey, setAnimKey] = useState(0);
 
   useEffect(() => {
     if (!order && orderNumber) {
@@ -22,20 +23,13 @@ export const PaymentSuccessPage: React.FC = () => {
     }
   }, [order, orderNumber]);
 
-  // Play the cinematic 3D animation ONLY once per verified order
+  // Only show the success 3D scene for verified orders
   useEffect(() => {
     if (!order) return;
     const verified =
       order.paymentStatus === 'PAID' ||
       order.paymentStatus === 'COD_PENDING';
-    if (!verified) return;
-    const key = `plaza_confirm_anim_${order.orderNumber}`;
-    if (sessionStorage.getItem(key)) {
-      setPlayAnimation(false);
-    } else {
-      sessionStorage.setItem(key, '1');
-      setPlayAnimation(true);
-    }
+    setPlayAnimation(verified);
   }, [order]);
 
   return (
@@ -44,7 +38,7 @@ export const PaymentSuccessPage: React.FC = () => {
         {/* Cinematic 3D Bag -> Food Pop -> Golden Ring -> Checkmark Scene */}
         {playAnimation && (
           <div className="mx-auto mb-2 max-w-2xl">
-            <OrderConfirmation3D />
+            <OrderConfirmation3D key={animKey} />
           </div>
         )}
 
@@ -54,6 +48,15 @@ export const PaymentSuccessPage: React.FC = () => {
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto max-w-xl"
         >
+          {playAnimation && (
+            <button
+              type="button"
+              onClick={() => setAnimKey((k) => k + 1)}
+              className="mb-3 rounded-full border border-caramel/35 bg-espresso/60 px-4 py-1 text-[11px] font-medium text-caramel transition hover:border-caramel hover:bg-caramel/15"
+            >
+              ↻ Replay 3D Animation
+            </button>
+          )}
           <p className="text-xs font-semibold uppercase tracking-[0.32em] text-caramel">
             PLAZA CAFE {state?.isDemo ? '· Sandbox Verified' : ''}
           </p>

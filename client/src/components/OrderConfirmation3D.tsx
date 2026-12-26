@@ -5,9 +5,12 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import {
   createBriocheTexture,
+  createBrushedGoldTexture,
   createCoffeeBeanTextures,
   createCupLabelTexture,
   createFryTexture,
+  createKraftPaperTexture,
+  createLettuceTexture,
   createPattyTexture,
 } from '../lib/proceduralTextures';
 
@@ -66,6 +69,7 @@ function createLogoTexture() {
 function BurgerModel() {
   const bunTex = useMemo(() => createBriocheTexture(), []);
   const pattyTex = useMemo(() => createPattyTexture(), []);
+  const lettuceTex = useMemo(() => createLettuceTexture(), []);
   const sesameSeeds = useMemo(
     () => [
       [0.14, 0.31, 0.22],
@@ -96,10 +100,10 @@ function BurgerModel() {
         <boxGeometry args={[0.72, 0.04, 0.72]} />
         <meshPhysicalMaterial color="#f5b31a" roughness={0.24} clearcoat={0.7} clearcoatRoughness={0.18} />
       </mesh>
-      {/* Crisp lettuce */}
+      {/* Crisp veined lettuce */}
       <mesh position={[0, 0.06, 0]} castShadow>
         <cylinderGeometry args={[0.47, 0.45, 0.05, 18]} />
-        <meshStandardMaterial color="#4f8228" roughness={0.6} />
+        <meshPhysicalMaterial map={lettuceTex} bumpMap={lettuceTex} bumpScale={0.03} roughness={0.48} clearcoat={0.35} />
       </mesh>
       {/* Juicy tomato slice */}
       <mesh position={[0, 0.11, 0]} castShadow>
@@ -202,6 +206,8 @@ function ConfirmationStage({ onComplete }: { onComplete?: () => void }) {
 
   const logoTex = useMemo(() => createLogoTexture(), []);
   const beanTex = useMemo(() => createCoffeeBeanTextures(), []);
+  const kraftTex = useMemo(() => createKraftPaperTexture(), []);
+  const goldTex = useMemo(() => createBrushedGoldTexture(), []);
 
   const beans = useMemo(
     () =>
@@ -322,29 +328,79 @@ function ConfirmationStage({ onComplete }: { onComplete?: () => void }) {
 
   useFrame((state) => {
     const t = state.clock.getElapsedTime();
+    // Subtle living turntable camera breathing
+    state.camera.position.x = Math.sin(t * 0.35) * 0.28;
+    state.camera.position.y = 0.55 + Math.sin(t * 0.42) * 0.08;
+    state.camera.lookAt(0, 0.1, 0);
+
     if (orbitRef.current) {
-      orbitRef.current.rotation.y = t * 0.45;
+      orbitRef.current.rotation.y = t * 0.48;
+      orbitRef.current.rotation.x = Math.sin(t * 0.35) * 0.08;
+    }
+    if (ringRef.current) {
+      ringRef.current.rotation.z = t * 0.2;
+      const mat = ringRef.current.material as THREE.MeshStandardMaterial;
+      mat.emissiveIntensity = 0.28 + Math.sin(t * 2.1) * 0.12;
+    }
+    if (confettiRef.current) {
+      confettiRef.current.rotation.y = -t * 0.18;
     }
     if (settledRef.current) {
-      if (burgerRef.current) burgerRef.current.position.y = 0.35 + Math.sin(t * 1.4) * 0.06;
-      if (friesRef.current) friesRef.current.position.y = 0.22 + Math.sin(t * 1.3 + 1) * 0.06;
-      if (cupRef.current) cupRef.current.position.y = 0.24 + Math.sin(t * 1.5 + 2) * 0.06;
-      if (checkRef.current) checkRef.current.position.y = 1.58 + Math.sin(t * 1.8) * 0.05;
+      if (burgerRef.current) {
+        burgerRef.current.position.y = 0.35 + Math.sin(t * 1.4) * 0.07;
+        burgerRef.current.rotation.y = Math.sin(t * 0.7) * 0.18;
+      }
+      if (friesRef.current) {
+        friesRef.current.position.y = 0.22 + Math.sin(t * 1.3 + 1.2) * 0.07;
+        friesRef.current.rotation.y = 0.28 + Math.sin(t * 0.6 + 1) * 0.12;
+      }
+      if (cupRef.current) {
+        cupRef.current.position.y = 0.24 + Math.sin(t * 1.5 + 2.4) * 0.07;
+        cupRef.current.rotation.y = -0.32 + Math.sin(t * 0.65 + 2) * 0.15;
+      }
+      if (checkRef.current) {
+        checkRef.current.position.y = 1.58 + Math.sin(t * 1.8) * 0.055;
+        checkRef.current.rotation.y = Math.sin(t * 0.9) * 0.22;
+      }
     }
   });
 
   return (
     <group position={[0, -0.15, 0]}>
-      {/* Takeaway Kraft Bag */}
+      {/* Takeaway Kraft Bag w/ Realistic Twisted Rope Handles */}
       <group ref={bagRef}>
         <mesh castShadow receiveShadow>
           <boxGeometry args={[1.55, 1.35, 0.92]} />
-          <meshStandardMaterial color="#b8895a" roughness={0.78} />
+          <meshPhysicalMaterial
+            map={kraftTex}
+            bumpMap={kraftTex}
+            bumpScale={0.03}
+            roughness={0.8}
+            clearcoat={0.06}
+          />
+        </mesh>
+        {/* Subtle side gusset creases */}
+        <mesh position={[-0.78, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <planeGeometry args={[0.04, 1.32]} />
+          <meshStandardMaterial color="#8f6338" roughness={0.9} />
+        </mesh>
+        <mesh position={[0.78, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <planeGeometry args={[0.04, 1.32]} />
+          <meshStandardMaterial color="#8f6338" roughness={0.9} />
+        </mesh>
+        {/* Twisted paper handle loops */}
+        <mesh position={[0, 0.72, 0.24]} rotation={[0.1, 0, 0]} castShadow>
+          <torusGeometry args={[0.26, 0.024, 14, 40, Math.PI]} />
+          <meshStandardMaterial color="#7d532c" roughness={0.88} />
+        </mesh>
+        <mesh position={[0, 0.72, -0.24]} rotation={[-0.1, 0, 0]} castShadow>
+          <torusGeometry args={[0.26, 0.024, 14, 40, Math.PI]} />
+          <meshStandardMaterial color="#7d532c" roughness={0.88} />
         </mesh>
         {/* Front logo face */}
         <mesh position={[0, 0, 0.465]}>
           <planeGeometry args={[1.48, 1.28]} />
-          <meshStandardMaterial map={logoTex} roughness={0.75} />
+          <meshPhysicalMaterial map={logoTex} roughness={0.76} clearcoat={0.1} />
         </mesh>
         {/* Bag Flap Front */}
         <group ref={frontFlapRef} position={[0, 0.675, 0.46]}>
@@ -389,10 +445,16 @@ function ConfirmationStage({ onComplete }: { onComplete?: () => void }) {
         ))}
       </group>
 
-      {/* Golden Circular Ring */}
+      {/* Brushed Golden Circular Ring */}
       <mesh ref={ringRef} position={[0, 0.35, -0.25]}>
-        <torusGeometry args={[1.95, 0.04, 24, 96]} />
-        <meshStandardMaterial color="#e0aa68" metalness={0.92} roughness={0.18} emissive="#7d5324" emissiveIntensity={0.35} />
+        <torusGeometry args={[1.95, 0.045, 24, 96]} />
+        <meshStandardMaterial
+          map={goldTex}
+          metalness={0.94}
+          roughness={0.18}
+          emissive="#7d5324"
+          emissiveIntensity={0.35}
+        />
       </mesh>
 
       {/* Glowing 3D Checkmark */}
@@ -490,16 +552,25 @@ export const OrderConfirmation3D: React.FC<{ onComplete?: () => void }> = ({ onC
             failIfMajorPerformanceCaveat: false,
           }}
         >
-          <ambientLight intensity={0.5} color="#fff1dc" />
-          <directionalLight position={[4, 6, 5]} intensity={2.1} color="#ffe3bd" castShadow />
-          <pointLight position={[-4, 2, -2]} intensity={1.1} color="#BD8755" />
-          <pointLight position={[2, -1, 3]} intensity={0.6} color="#F5EBDD" />
+          <ambientLight intensity={0.34} color="#ffe9cc" />
+          <spotLight
+            position={[3.8, 6.2, 4.8]}
+            intensity={95}
+            angle={0.48}
+            penumbra={1}
+            decay={2}
+            color="#ffe3bd"
+            castShadow
+            shadow-mapSize={[512, 512]}
+          />
+          <directionalLight position={[-4.5, 2.8, -2.5]} intensity={2.2} color="#d8a25f" />
+          <directionalLight position={[2.2, 1.2, 3.8]} intensity={0.65} color="#f5ebdd" />
           <ConfirmationStage onComplete={onComplete} />
-          <ContactShadows position={[0, -2.15, 0]} opacity={0.45} scale={7} blur={2.4} far={4} color="#090503" />
-          <Environment resolution={256} frames={1} environmentIntensity={0.55}>
-            <Lightformer form="rect" intensity={2} color="#fff1dc" position={[0, 5, 3]} scale={[8, 4, 1]} target={[0, 0, 0]} />
-            <Lightformer form="circle" intensity={1.8} color="#BD8755" position={[-5, 2, 2]} scale={4} target={[0, 0, 0]} />
-            <Lightformer form="rect" intensity={1.4} color="#F5EBDD" position={[5, 3, -2]} scale={[6, 6, 1]} target={[0, 0, 0]} />
+          <ContactShadows position={[0, -2.15, 0]} opacity={0.55} scale={7.5} blur={2.6} far={4} color="#090503" />
+          <Environment resolution={256} frames={1} environmentIntensity={0.65}>
+            <Lightformer form="rect" intensity={2.4} color="#fff2de" position={[0, 5.5, 2.5]} scale={[9, 4, 1]} target={[0, 0, 0]} />
+            <Lightformer form="circle" intensity={2.0} color="#d39e60" position={[-5, 2.2, 2]} scale={4.2} target={[0, 0, 0]} />
+            <Lightformer form="rect" intensity={1.5} color="#F5EBDD" position={[5, 3, -2]} scale={[6, 6, 1]} target={[0, 0, 0]} />
           </Environment>
         </Canvas>
       </SceneErrorBoundary>

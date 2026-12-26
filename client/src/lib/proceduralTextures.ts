@@ -212,3 +212,66 @@ export function createFryTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/** Fibrous recycled kraft paper albedo + bump for takeaway bag */
+export function createKraftPaperTexture() {
+  const { canvas, ctx } = makeCanvas(512, 512);
+  const g = ctx.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0, '#c99764');
+  g.addColorStop(0.5, '#b68352');
+  g.addColorStop(1, '#9e6c3f');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  // Organic paper fibers
+  for (let i = 0; i < 3200; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(62,34,15,0.08)' : 'rgba(255,232,200,0.06)';
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 6, 1.5);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** Crisp organic lettuce leaf veining texture */
+export function createLettuceTexture() {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 140);
+  g.addColorStop(0, '#8cc94a');
+  g.addColorStop(0.55, '#59942a');
+  g.addColorStop(1, '#345e16');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = 'rgba(210, 240, 165, 0.35)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(128, 128);
+    ctx.quadraticCurveTo(128 + Math.cos(a + 0.2) * 65, 128 + Math.sin(a + 0.2) * 65, 128 + Math.cos(a) * 124, 128 + Math.sin(a) * 124);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Brushed satin gold metallic grain */
+export function createBrushedGoldTexture() {
+  const { canvas, ctx } = makeCanvas(512, 128);
+  const g = ctx.createLinearGradient(0, 0, 512, 0);
+  g.addColorStop(0, '#c8914e');
+  g.addColorStop(0.35, '#f0c580');
+  g.addColorStop(0.65, '#d49d56');
+  g.addColorStop(1, '#b8803c');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 128);
+  for (let y = 0; y < 128; y += 2) {
+    ctx.fillStyle = `rgba(255,245,220,${Math.random() * 0.08})`;
+    ctx.fillRect(0, y, 512, 1);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

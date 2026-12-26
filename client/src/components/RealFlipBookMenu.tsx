@@ -138,21 +138,22 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
     const isMobile = window.innerWidth < 768;
 
     const pageFlip = new PageFlip(el, {
-      width: isMobile ? 340 : 480,
-      height: isMobile ? 540 : 620,
+      width: isMobile ? 290 : 395,
+      height: isMobile ? 450 : 515,
       size: 'stretch',
-      minWidth: 280,
-      maxWidth: 560,
-      minHeight: 460,
-      maxHeight: 680,
-      maxShadowOpacity: 0.55,
+      minWidth: 250,
+      maxWidth: isMobile ? 380 : 440,
+      minHeight: 380,
+      maxHeight: isMobile ? 520 : 540,
+      maxShadowOpacity: isMobile ? 0.15 : 0.42,
       showCover: true,
       mobileScrollSupport: true,
       useMouseEvents: true,
       disableFlipByClick: true,
-      swipeDistance: 52,
-      flippingTime: mq.matches ? 150 : 650,
-      drawShadow: true,
+      showPageCorners: !isMobile,
+      swipeDistance: 44,
+      flippingTime: mq.matches ? 120 : isMobile ? 300 : 580,
+      drawShadow: !isMobile,
       usePortrait: isMobile,
       autoSize: true,
     });
@@ -224,7 +225,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
   const goToPage = (idx: number) => flipRef.current?.flip(idx);
 
   return (
-    <div className="relative mx-auto w-full max-w-6xl py-4">
+    <div className="relative mx-auto w-full max-w-4xl py-2 sm:py-4">
       {/* Category Shortcuts + Open/Close & Floating Cart Bar */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -269,14 +270,13 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
 
       {/* Physical 3D Book Stage — isolated stacking/paint context so PageFlip transforms never flicker fixed nav bars */}
       <div
-        style={{ contain: 'layout paint', isolation: 'isolate' }}
-        className="relative z-0 flex items-center justify-center overflow-hidden rounded-3xl border border-cream/10 bg-[#120b08]/80 px-2 py-6 shadow-[inset_0_0_60px_rgba(0,0,0,0.65)] sm:px-6 sm:py-10"
+        style={{ contain: 'layout', isolation: 'isolate' }}
+        className="relative z-0 flex items-center justify-center rounded-2xl border border-cream/10 bg-[#120b08]/80 px-1 py-4 shadow-[inset_0_0_50px_rgba(0,0,0,0.6)] sm:rounded-3xl sm:px-5 sm:py-7"
       >
-        {/* Realistic book thickness rim behind pages */}
         <div
           ref={bookContainerRef}
           className="mx-auto w-full select-none"
-          style={{ minHeight: 500 }}
+          style={{ minHeight: 430 }}
         >
           {sheets.map((sheet, idx) => (
             <div

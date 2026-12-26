@@ -138,7 +138,7 @@ export const Navbar: React.FC = () => {
               )}
             </button>
 
-            <Link to="/menu" className="btn-primary hidden py-2.5 text-xs sm:inline-flex">
+            <Link to="/menu" className="btn-primary hidden px-4 py-1.5 text-[11px] sm:inline-flex">
               Order Now
             </Link>
 

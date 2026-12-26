@@ -56,14 +56,20 @@ export const BookingsPage: React.FC = () => {
 
   const checkAvailability = async () => {
     setLoadingTables(true);
+    setError(null);
     setSelectedTableId('');
     try {
       const res = await api<{ tables: TableOption[] }>(
         `/api/reservations/availability?date=${encodeURIComponent(date)}&time=${encodeURIComponent(timeSlot)}&guests=${guests}`,
       );
       setTables(res.tables);
-    } catch {
+    } catch (err) {
       setTables([]);
+      setError(
+        err instanceof Error
+          ? `Could not load tables (${err.message}). Make sure the latest server is restarted on port 5000.`
+          : 'Could not load tables. Restart the server on port 5000.',
+      );
     } finally {
       setLoadingTables(false);
     }
@@ -231,9 +237,22 @@ export const BookingsPage: React.FC = () => {
 
             {/* Step 2: Live Table Availability */}
             <div className="card-surface p-5 sm:p-6">
-              <h2 className="font-serif text-2xl text-warmwhite">2. Choose an Available Table</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-serif text-2xl text-warmwhite">2. Choose an Available Table</h2>
+                <button
+                  type="button"
+                  onClick={checkAvailability}
+                  className="text-xs font-medium text-caramel hover:underline"
+                >
+                  Refresh
+                </button>
+              </div>
               {loadingTables ? (
                 <div className="mt-4 h-32 animate-pulse rounded-2xl bg-espresso/40" />
+              ) : tables.length === 0 ? (
+                <div className="mt-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200">
+                  No tables loaded yet. Restart the server (`pkill -f "server/dist/index.js" && npm start`) and tap <strong>Refresh</strong>.
+                </div>
               ) : (
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {tables.map((t) => {

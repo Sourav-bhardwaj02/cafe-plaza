@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Heart, Plus, Star } from 'lucide-react';
+import { Heart, Plus, SlidersHorizontal, Star } from 'lucide-react';
 import type { Product } from '../types';
 import { formatINR } from '../lib/format';
 import { useAuthStore } from '../store/useAuthStore';
@@ -122,15 +122,33 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
             <p className="text-[10px] uppercase tracking-wider text-mutedgrey">Starting at</p>
             <p className="text-lg font-semibold text-warmwhite">{formatINR(product.price)}</p>
           </div>
-          <button
-            type="button"
-            disabled={!product.isAvailable}
-            onClick={handleQuickAdd}
-            className="inline-flex items-center gap-1.5 rounded-full bg-espresso px-4 py-2 text-xs font-semibold text-cream ring-1 ring-caramel/40 transition-all duration-300 hover:bg-caramel hover:text-coffee disabled:opacity-40"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add
-          </button>
+          <div className="flex items-center gap-2">
+            {product.customizationEnabled &&
+              product.customizationGroups &&
+              product.customizationGroups.length > 0 && (
+                <button
+                  type="button"
+                  disabled={!product.isAvailable}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(product);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-cream/20 bg-transparent px-3 py-2 text-xs font-medium text-cream/85 transition hover:border-caramel hover:text-caramel disabled:opacity-40"
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  Custom
+                </button>
+              )}
+            <button
+              type="button"
+              disabled={!product.isAvailable}
+              onClick={handleQuickAdd}
+              className="inline-flex items-center gap-1.5 rounded-full bg-espresso px-4 py-2 text-xs font-semibold text-cream ring-1 ring-caramel/40 transition-all duration-300 hover:bg-caramel hover:text-coffee disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add
+            </button>
+          </div>
         </div>
       </div>
     </motion.article>
