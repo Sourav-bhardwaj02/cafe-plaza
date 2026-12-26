@@ -150,8 +150,8 @@ export const HomePage: React.FC = () => {
           </Link>
         </div>
 
-        <Link to="/menu" className="btn-primary mt-4 w-full justify-center py-3.5 text-sm">
-          Explore Digital Menu <ArrowRight className="h-4 w-4" />
+        <Link to="/menu" className="btn-primary mt-3.5 w-full justify-center py-2.5 text-xs">
+          Explore Digital Menu <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </section>
 

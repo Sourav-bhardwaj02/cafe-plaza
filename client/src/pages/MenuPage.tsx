@@ -126,15 +126,15 @@ export const MenuPage: React.FC = () => {
         </div>
 
         {/* Secondary Filter Bar */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-cream/10 bg-[#1a110c] px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <SlidersHorizontal className="mr-1 h-4 w-4 text-caramel" />
+        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-cream/10 bg-[#1a110c] px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <SlidersHorizontal className="mr-0.5 h-3.5 w-3.5 shrink-0 text-caramel sm:h-4 sm:w-4" />
             {(['all', 'veg', 'non-veg'] as const).map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => updateParam('diet', d)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium capitalize transition ${
+                className={`rounded-full px-3 py-1.5 text-[11px] font-medium capitalize transition sm:px-3.5 sm:text-xs ${
                   diet === d
                     ? 'bg-warmwhite text-coffee'
                     : 'border border-cream/15 text-cream/80 hover:border-caramel'
@@ -146,7 +146,7 @@ export const MenuPage: React.FC = () => {
             <button
               type="button"
               onClick={() => updateParam('bestSeller', bestSeller ? 'false' : 'true')}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+              className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition sm:px-3.5 sm:text-xs ${
                 bestSeller
                   ? 'bg-caramel/20 text-caramel ring-1 ring-caramel'
                   : 'border border-cream/15 text-cream/80 hover:border-caramel'
@@ -156,12 +156,12 @@ export const MenuPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="inline-flex rounded-full border border-cream/15 bg-espresso/60 p-1">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-cream/10 pt-2.5 sm:border-t-0 sm:pt-0">
+            <div className="inline-flex shrink-0 rounded-full border border-cream/15 bg-espresso/60 p-0.5">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-medium transition sm:text-xs ${
                   viewMode === 'grid' ? 'bg-caramel text-coffee' : 'text-cream/80'
                 }`}
               >
@@ -170,25 +170,25 @@ export const MenuPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setViewMode('book')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-medium transition sm:text-xs ${
                   viewMode === 'book' ? 'bg-caramel text-coffee' : 'text-cream/80'
                 }`}
               >
-                <BookOpen className="h-3.5 w-3.5" /> Menu Book
+                <BookOpen className="h-3.5 w-3.5" /> Book
               </button>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-mutedgrey">
-              <span>Sort by:</span>
+            <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-mutedgrey sm:text-xs">
+              <span className="shrink-0">Sort:</span>
               <select
                 value={sort}
                 onChange={(e) => updateParam('sort', e.target.value)}
-                className="rounded-lg border border-cream/15 bg-coffee px-3 py-1.5 text-xs text-cream outline-none focus:border-caramel"
+                className="max-w-[140px] rounded-lg border border-cream/15 bg-coffee px-2.5 py-1.5 text-[11px] text-cream outline-none focus:border-caramel sm:max-w-none sm:text-xs"
               >
                 <option value="popular">Popularity</option>
                 <option value="rating">Top Rated</option>
-                <option value="price_asc">Price: Low to High</option>
-                <option value="price_desc">Price: High to Low</option>
+                <option value="price_asc">Price: Low–High</option>
+                <option value="price_desc">Price: High–Low</option>
                 <option value="newest">New Arrivals</option>
               </select>
             </div>

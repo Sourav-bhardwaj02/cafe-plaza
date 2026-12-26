@@ -28,8 +28,14 @@ export const MobileBottomNav: React.FC = () => {
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      style={{ transform: 'translate3d(0,0,0)', WebkitBackfaceVisibility: 'hidden', backfaceVisibility: 'hidden' }}
-      className="fixed inset-x-0 bottom-0 z-[60] border-t border-caramel/20 bg-[#140d09]/98 px-2 pb-[env(safe-area-inset-bottom)] pt-2 will-change-transform md:hidden"
+      style={{
+        transform: 'translate3d(0,0,0)',
+        WebkitBackfaceVisibility: 'hidden',
+        backfaceVisibility: 'hidden',
+        WebkitBackdropFilter: 'blur(22px)',
+        backdropFilter: 'blur(22px)',
+      }}
+      className="fixed inset-x-3 bottom-3 z-[60] rounded-2xl border border-caramel/25 bg-[#1b110c]/70 px-1.5 py-2 shadow-[0_14px_40px_rgba(0,0,0,0.65)] will-change-transform md:hidden"
     >
       <div className="mx-auto grid max-w-md grid-cols-5">
         {links.map((item) => (
