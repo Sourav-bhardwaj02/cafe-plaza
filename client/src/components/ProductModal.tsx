@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import type { Product } from '../types';
 import { formatINR } from '../lib/format';
 import { useCartStore } from '../store/useCartStore';
-import { CustomizationSelector } from '../pages/ProductDetailPage';
+import { CustomizationSelector } from './CustomizationSelector';
 
 interface ProductModalProps {
   product: Product | null;

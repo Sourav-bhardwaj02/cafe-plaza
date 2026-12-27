@@ -239,22 +239,44 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
     e.currentTarget.blur();
     flipRef.current?.flipNext('bottom');
   };
-  const goToPage = (idx: number) => flipRef.current?.flip(idx);
+  const goToPage = (idx: number) => {
+    const inst = flipRef.current;
+    const target = Math.max(0, Math.min(totalPages - 1, idx));
+    setCurrentPage(target);
+    setIsBookOpen(target > 0);
+    if (!inst) return;
+    try {
+      // Adjacent jump: smooth curl; multi-page shortcut jump: instant turn (zero lag/ignored clicks)
+      if (target === currentPage + 1) {
+        inst.flipNext('bottom');
+      } else if (target === currentPage - 1) {
+        inst.flipPrev('bottom');
+      } else {
+        inst.turnToPage(target);
+      }
+    } catch {
+      try {
+        inst.turnToPage(target);
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   return (
     <div className="relative mx-auto w-full max-w-4xl py-2 sm:py-4">
       {/* Category Shortcuts + Open/Close & Floating Cart Bar */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="relative z-20 mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {sheets.slice(1).map((s, idx) => (
             <button
               key={s.id}
               type="button"
               onClick={() => goToPage(idx + 1)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
+              className={`shrink-0 touch-manipulation rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
                 currentPage === idx + 1
-                  ? 'bg-caramel text-coffee'
-                  : 'border border-cream/15 bg-espresso/60 text-cream/80 hover:border-caramel/50'
+                  ? 'bg-caramel text-coffee shadow-sm'
+                  : 'border border-cream/15 bg-espresso/80 text-cream/85 hover:border-caramel/50'
               }`}
             >
               {s.title.split(' ')[0]}
@@ -504,7 +526,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
       </div>
 
       {/* Bottom Controls */}
-      <div className="mt-5 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="relative z-20 mt-5 flex items-center justify-between gap-2 sm:gap-4">
         <button type="button" onClick={prevPage} disabled={currentPage === 0} className="btn-outline px-4 py-2.5 text-xs disabled:opacity-35 sm:px-5">
           <ChevronLeft className="h-4 w-4" /> <span className="hidden sm:inline">Previous</span><span className="sm:hidden">Prev</span>
         </button>
