@@ -349,11 +349,12 @@ router.delete('/coupons/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// Customers & Delivery Staff
+// Customers & Delivery Staff (newest first)
 router.get('/customers', (_req, res) => {
   const store = db.get();
   const customers = store.users
     .filter((u) => u.role === 'CUSTOMER')
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .map(({ passwordHash: _pw, ...u }) => ({
       ...u,
       orderCount: store.orders.filter((o) => o.userId === u.id).length,

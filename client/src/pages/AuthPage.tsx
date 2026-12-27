@@ -42,7 +42,12 @@ export const AuthPage: React.FC = () => {
       } else if (mode === 'register') {
         const res = await api<{ token: string; user: User }>('/api/auth/register', {
           method: 'POST',
-          body: JSON.stringify({ fullName, email, phone, password }),
+          body: JSON.stringify({
+            fullName: fullName.trim(),
+            email: email.trim(),
+            ...(phone.trim() ? { phone: phone.trim() } : {}),
+            password,
+          }),
         });
         setSession(res.token, res.user);
         handleRedirect(res.user);

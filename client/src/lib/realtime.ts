@@ -81,7 +81,7 @@ export function subscribeAdminEvents(
   }
   const base = getApiBase();
   const es = new EventSource(`${base}/api/admin/events?token=${encodeURIComponent(token)}`);
-  const events = ['order:created', 'order:updated', 'reservation:created', 'reservation:updated'];
+  const events = ['order:created', 'order:updated', 'reservation:created', 'reservation:updated', 'customer:registered'];
   for (const evName of events) {
     es.addEventListener(evName, (ev) => {
       try {

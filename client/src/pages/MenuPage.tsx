@@ -17,9 +17,20 @@ export const MenuPage: React.FC = () => {
   const [fetching, setFetching] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'book'>(() =>
-    params.get('view') === 'book' ? 'book' : 'grid',
-  );
+  const search = params.get('search') || '';
+  const category = params.get('category') || 'all';
+  const diet = params.get('diet') || 'all';
+  const sort = params.get('sort') || 'popular';
+  const bestSeller = params.get('bestSeller') === 'true';
+
+  const hasActiveFilter = Boolean(search || category !== 'all' || diet !== 'all' || bestSeller);
+
+  const [viewMode, setViewMode] = useState<'grid' | 'book'>(() => {
+    const view = params.get('view');
+    if (view === 'grid') return 'grid';
+    if (view === 'book') return 'book';
+    return hasActiveFilter ? 'grid' : 'book';
+  });
   const fetchCart = useCartStore((s) => s.fetchCart);
 
   useEffect(() => {
@@ -28,17 +39,18 @@ export const MenuPage: React.FC = () => {
     else if (view === 'grid') setViewMode('grid');
   }, [params]);
 
+  const handleSetView = (mode: 'grid' | 'book') => {
+    setViewMode(mode);
+    const next = new URLSearchParams(params);
+    next.set('view', mode);
+    setParams(next, { replace: true });
+  };
+
   useEffect(() => {
     const mode = params.get('mode');
     if (mode === 'pickup') fetchCart('PICKUP');
     else if (mode === 'delivery') fetchCart('DELIVERY');
   }, [params, fetchCart]);
-
-  const search = params.get('search') || '';
-  const category = params.get('category') || 'all';
-  const diet = params.get('diet') || 'all';
-  const sort = params.get('sort') || 'popular';
-  const bestSeller = params.get('bestSeller') === 'true';
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -46,6 +58,10 @@ export const MenuPage: React.FC = () => {
       next.delete(key);
     } else {
       next.set(key, value);
+    }
+    if (['search', 'category', 'diet', 'bestSeller'].includes(key) && value && value !== 'all' && value !== 'false') {
+      next.set('view', 'grid');
+      setViewMode('grid');
     }
     setParams(next, { replace: true });
   };
@@ -200,21 +216,21 @@ export const MenuPage: React.FC = () => {
             <div className="inline-flex shrink-0 rounded-full border border-cream/15 bg-espresso/60 p-0.5">
               <button
                 type="button"
-                onClick={() => setViewMode('grid')}
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition sm:px-3 sm:text-xs ${
-                  viewMode === 'grid' ? 'bg-caramel text-coffee' : 'text-cream/80'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5 shrink-0" /> Grid
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('book')}
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition sm:px-3 sm:text-xs ${
+                onClick={() => handleSetView('book')}
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition sm:text-xs ${
                   viewMode === 'book' ? 'bg-caramel text-coffee' : 'text-cream/80'
                 }`}
               >
                 <BookOpen className="h-3.5 w-3.5 shrink-0" /> Book
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetView('grid')}
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition sm:text-xs ${
+                  viewMode === 'grid' ? 'bg-caramel text-coffee' : 'text-cream/80'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5 shrink-0" /> Grid
               </button>
             </div>
 

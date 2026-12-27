@@ -218,7 +218,9 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = ({
             <img
               src="/images/cat-coffee.jpg"
               alt="Freshly poured specialty latte with rosetta art"
-              fetchPriority="high"
+              loading="eager"
+              decoding="async"
+              {...({ fetchpriority: 'high' } as React.ImgHTMLAttributes<HTMLImageElement>)}
               className="h-full w-full scale-110 object-cover object-center"
             />
             <div className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_24px_rgba(22,15,11,0.55)]" />

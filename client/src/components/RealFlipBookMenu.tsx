@@ -148,21 +148,21 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
 
       try {
         instance = new PageFlip(container, {
-          width: isMobile ? 290 : 395,
-          height: isMobile ? 450 : 515,
+          width: isMobile ? 310 : 410,
+          height: isMobile ? 490 : 540,
           size: 'stretch',
-          minWidth: 250,
-          maxWidth: isMobile ? 380 : 440,
-          minHeight: 380,
-          maxHeight: isMobile ? 520 : 540,
-          maxShadowOpacity: isMobile ? 0.15 : 0.42,
+          minWidth: isMobile ? 270 : 320,
+          maxWidth: isMobile ? 410 : 450,
+          minHeight: isMobile ? 460 : 480,
+          maxHeight: isMobile ? 560 : 580,
+          maxShadowOpacity: isMobile ? 0 : 0.22,
           showCover: true,
           mobileScrollSupport: true,
           useMouseEvents: true,
           disableFlipByClick: true,
           showPageCorners: !isMobile,
-          swipeDistance: 44,
-          flippingTime: mq.matches ? 120 : isMobile ? 300 : 580,
+          swipeDistance: 22,
+          flippingTime: mq.matches ? 100 : isMobile ? 420 : 520,
           drawShadow: !isMobile,
           usePortrait: isMobile,
           autoSize: true,
@@ -232,15 +232,12 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
   const prevPage = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.currentTarget.blur();
-    flipRef.current?.flipPrev();
+    flipRef.current?.flipPrev('bottom');
   };
   const nextPage = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.currentTarget.blur();
-    const y = window.scrollY;
-    const target = Math.min(totalPages - 1, currentPage + 1);
-    flipRef.current?.flip(target);
-    requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior }));
+    flipRef.current?.flipNext('bottom');
   };
   const goToPage = (idx: number) => flipRef.current?.flip(idx);
 
@@ -294,9 +291,10 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
         className="relative z-0 flex items-center justify-center rounded-2xl border border-cream/10 bg-coffee/80 px-1 py-4 shadow-[inset_0_0_50px_rgba(0,0,0,0.6)] sm:rounded-3xl sm:px-5 sm:py-7"
       >
         <div
+          key={sheetsKey}
           ref={bookContainerRef}
-          className="mx-auto w-full max-w-[820px] select-none"
-          style={{ minHeight: 460 }}
+          className="mx-auto w-full max-w-[840px] select-none touch-pan-y"
+          style={{ minHeight: 490 }}
         >
           {sheets.map((sheet, idx) => (
             <div
@@ -310,25 +308,25 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
             >
               {/* Front Cover */}
               {sheet.kind === 'cover' && (
-                <div className="relative flex h-full flex-col items-center justify-between p-8 text-center sm:p-10">
-                  <div className="pointer-events-none absolute inset-y-0 left-0 w-5 bg-gradient-to-r from-black/50 to-transparent" />
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.38em] text-caramel">
+                <div className="relative flex h-full flex-col items-center justify-between p-5 text-center sm:p-9">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-black/45 to-transparent" />
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-caramel">
                     {sheet.chapter}
                   </p>
 
-                  <div>
-                    <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-caramel/55 bg-espresso text-caramel shadow-2xl">
-                      <Coffee className="h-9 w-9" />
+                  <div className="my-auto py-2">
+                    <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-caramel/55 bg-espresso text-caramel shadow-lg sm:h-20 sm:w-20">
+                      <Coffee className="h-7 w-7 sm:h-9 sm:w-9" />
                     </span>
-                    <h2 className="mt-7 font-serif text-5xl font-medium tracking-[0.14em] text-warmwhite sm:text-6xl">
-                      PLAZA
+                    <h2 className="mt-4 font-serif text-4xl font-medium tracking-[0.14em] text-warmwhite sm:mt-6 sm:text-5xl">
+                      FOOD
                     </h2>
-                    <p className="mt-1 text-xs uppercase tracking-[0.45em] text-caramel">Plaza</p>
-                    <div className="mx-auto my-6 h-[1px] w-28 bg-caramel/50" />
-                    <p className="font-serif text-xl italic text-cream/85">
+                    <p className="mt-0.5 text-xs uppercase tracking-[0.42em] text-caramel">Plaza</p>
+                    <div className="mx-auto my-4 h-[1px] w-24 bg-caramel/50 sm:my-5" />
+                    <p className="font-serif text-lg italic text-cream/85 sm:text-xl">
                       Good Food. Great Mood.
                     </p>
-                    <p className="mt-2 text-[11px] text-mutedgrey">
+                    <p className="mt-1.5 text-[10px] text-mutedgrey sm:text-[11px]">
                       Drag corner or tap below to turn pages
                     </p>
                   </div>
@@ -342,7 +340,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
                       e.stopPropagation();
                       openBook();
                     }}
-                    className="btn-primary w-full max-w-xs justify-center py-3.5"
+                    className="btn-primary w-full max-w-[220px] justify-center py-2.5 text-xs sm:max-w-xs sm:py-3 sm:text-sm"
                   >
                     <BookOpen className="h-4 w-4" /> Explore Menu
                   </button>
@@ -351,40 +349,40 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
 
               {/* Page 1: Food Plaza Introduction */}
               {sheet.kind === 'intro' && (
-                <div className="relative flex h-full flex-col justify-between bg-[#F3E8D7] p-7 sm:p-9">
-                  <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-black/15 to-transparent" />
+                <div className="relative flex h-full flex-col justify-between bg-[#F3E8D7] p-5 sm:p-8">
+                  <div className="pointer-events-none absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-black/10 to-transparent" />
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#9b6b3e]">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#9b6b3e]">
                       {sheet.chapter}
                     </span>
-                    <h3 className="mt-2 font-serif text-4xl font-semibold text-[#27170F]">
+                    <h3 className="mt-1.5 font-serif text-3xl font-semibold text-[#27170F] sm:text-4xl">
                       {sheet.title}
                     </h3>
-                    <div className="my-4 h-[1px] w-16 bg-[#bd8755]" />
-                    <p className="text-sm leading-relaxed text-[#523e31]">
+                    <div className="my-3 h-[1px] w-14 bg-[#bd8755] sm:my-4" />
+                    <p className="text-xs leading-relaxed text-[#523e31] sm:text-sm">
                       Welcome to <strong>FOOD PLAZA</strong> — where small-batch single-origin
                       espresso meets 48-hour fermented sourdough and handcrafted European
                       patisserie.
                     </p>
-                    <p className="mt-3 text-sm leading-relaxed text-[#523e31]">
+                    <p className="mt-2.5 text-xs leading-relaxed text-[#523e31] sm:mt-3 sm:text-sm">
                       Flip through each chapter to explore our live kitchen menu. Tap{' '}
                       <strong>+ Add</strong> on any dish to order instantly, or customise your
                       burger & coffee directly inside the book.
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-[#27170F]/10 bg-[#fffaf2] p-4">
-                    <p className="font-serif text-lg font-semibold text-[#27170F]">
+                  <div className="my-2 rounded-2xl border border-[#27170F]/10 bg-[#fffaf2] p-3 sm:p-4">
+                    <p className="font-serif text-base font-semibold text-[#27170F] sm:text-lg">
                       Today’s House Highlights
                     </p>
-                    <ul className="mt-2 space-y-1 text-xs text-[#6e5a4d]">
+                    <ul className="mt-1.5 space-y-1 text-[11px] text-[#6e5a4d] sm:text-xs">
                       <li>• 100% Chikmagalur Single-Origin Arabica</li>
                       <li>• Customisable Burgers & Espresso Drinks</li>
                       <li>• Use coupon <strong>PLAZA20</strong> for 20% off</li>
                     </ul>
                   </div>
 
-                  <div className="flex justify-between border-t border-[#27170F]/10 pt-3 text-[11px] text-[#6e5a4d]">
+                  <div className="flex justify-between border-t border-[#27170F]/10 pt-2.5 text-[11px] text-[#6e5a4d]">
                     <span>Drag page corner to flip</span>
                     <span className="font-semibold text-[#27170F]">01</span>
                   </div>
@@ -516,7 +514,12 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
           <span className="hidden sm:inline"> · Drag any corner or swipe to flip</span>
         </span>
 
-        <button type="button" onClick={nextPage} disabled={currentPage >= totalPages - 1} className="btn-outline border-caramel bg-caramel px-4 py-2.5 text-xs font-semibold text-coffee hover:bg-warmwhite disabled:opacity-35 sm:px-5">
+        <button
+          type="button"
+          onClick={nextPage}
+          disabled={currentPage >= totalPages - 1}
+          className="btn-primary px-4 py-2.5 text-xs disabled:opacity-35 sm:px-5"
+        >
           <span className="hidden sm:inline">Next Page</span><span className="sm:hidden">Next</span> <ChevronRight className="h-4 w-4" />
         </button>
       </div>

@@ -263,3 +263,15 @@
   .animate-float-slow,
   .animate-marquee { animation: none; }
 }
+
+/* Smooth 3D page-flip layers — do NOT override inline transform matrix managed by page-flip */
+.plaza-sheet,
+.stf__item {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+}
+
+.stf__parent {
+  overflow: visible !important;
+}

@@ -2,8 +2,9 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { z } from 'zod';
-import { db, genId, mergeGuestCartIntoUser } from '../db.js';
+import { db, genId, logActivity, mergeGuestCartIntoUser } from '../db.js';
 import { config } from '../config.js';
+import { emitEvent } from '../utils/events.js';
 import { requireAuth, signToken, type AuthRequest } from '../middleware/auth.js';
 
 const router = Router();
@@ -14,10 +15,10 @@ const sanitizeUser = (u: ReturnType<typeof db.get>['users'][number]) => {
 };
 
 const registerSchema = z.object({
-  fullName: z.string().min(2).max(80),
-  email: z.string().email(),
-  phone: z.string().min(8).max(20).optional(),
-  password: z.string().min(6).max(100),
+  fullName: z.string().min(2, 'Please enter your full name').max(80),
+  email: z.string().email('Please enter a valid email address'),
+  phone: z.string().min(8, 'Enter a valid mobile number').max(20).optional().or(z.literal('')),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(100),
 });
 
 router.post('/register', async (req, res) => {
@@ -40,7 +41,7 @@ router.post('/register', async (req, res) => {
     id: genId('usr'),
     fullName: fullName.trim(),
     email: normalizedEmail,
-    phone: phone?.trim(),
+    phone: phone?.trim() || undefined,
     passwordHash: await bcrypt.hash(password, 10),
     role: 'CUSTOMER' as const,
     isActive: true,
@@ -48,9 +49,11 @@ router.post('/register', async (req, res) => {
     createdAt: now,
     updatedAt: now,
   };
-  store.users.push(user);
+  store.users.unshift(user);
+  logActivity('system@plazacafe.in', 'CUSTOMER_REGISTERED', user.email, user.fullName);
   db.save();
 
+  emitEvent('admin', 'customer:registered', { userId: user.id, fullName: user.fullName, email: user.email });
   const mergedCartItems = mergeGuestCartIntoUser(String(req.headers['x-cart-session'] || ''), user.id);
   const token = signToken({ userId: user.id, email: user.email, role: user.role });
   res.status(201).json({ token, user: sanitizeUser(user), mergedCartItems });
