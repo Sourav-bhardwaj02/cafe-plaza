@@ -10,9 +10,14 @@ import {
 } from './data/customizationsSeed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const BUNDLED_STORE_PATH = path.resolve(__dirname, '../data/plaza-store.json');
+const IS_VERCEL = process.env.VERCEL === '1';
+// Vercel's deployment bundle filesystem is read-only; use /tmp for writable runtime storage
 const STORE_PATH = process.env.PLAZA_STORE_PATH
   ? path.resolve(process.env.PLAZA_STORE_PATH)
-  : path.resolve(__dirname, '../data/plaza-store.json');
+  : IS_VERCEL
+    ? '/tmp/plaza-store.json'
+    : BUNDLED_STORE_PATH;
 
 export interface DiningTableRecord {
   id: string;
@@ -195,6 +200,13 @@ class PlazaStore {
     try {
       if (fs.existsSync(STORE_PATH)) {
         const raw = fs.readFileSync(STORE_PATH, 'utf-8');
+        const parsed = JSON.parse(raw);
+        const hydrated = this.hydrate(parsed);
+        this.persist(hydrated);
+        return hydrated;
+      }
+      if (IS_VERCEL && fs.existsSync(BUNDLED_STORE_PATH)) {
+        const raw = fs.readFileSync(BUNDLED_STORE_PATH, 'utf-8');
         const parsed = JSON.parse(raw);
         const hydrated = this.hydrate(parsed);
         this.persist(hydrated);

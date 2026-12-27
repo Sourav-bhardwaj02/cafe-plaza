@@ -25,17 +25,19 @@ import type { Category, Coupon, Product, Review } from '../types';
 import { Hero3D } from '../components/Hero3D';
 import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
+import { MobileHomeView } from '../components/MobileHomeView';
 import { getInitials } from '../lib/format';
 import { BlurReveal, MarqueeStrip, ShinyText, SpotlightCard } from '../components/ui/MotionEffects';
 
 export const HomePage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [bestSellers, setBestSellers] = useState<Product[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [mobileSearch, setMobileSearch] = useState('');
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const settings = useSiteStore((s) => s.settings);
   const navigate = useNavigate();
@@ -51,18 +53,22 @@ export const HomePage: React.FC = () => {
     setLoadError(null);
     Promise.all([
       api<{ categories: Category[] }>('/api/menu/categories'),
-      api<{ products: Product[] }>('/api/menu/products?bestSeller=true'),
+      api<{ products: Product[] }>('/api/menu/products'),
       api<{ coupons: Coupon[] }>('/api/menu/coupons'),
       api<{ reviews: Review[] }>('/api/menu/reviews?featured=true'),
     ])
       .then(([catRes, prodRes, cpnRes, revRes]) => {
         setCategories(catRes.categories);
-        setBestSellers(prodRes.products.slice(0, 6));
+        setAllProducts(prodRes.products);
+        setBestSellers(prodRes.products.filter((p) => p.isBestSeller).slice(0, 6));
         setCoupons(cpnRes.coupons);
         setReviews(revRes.reviews);
       })
       .catch((err) => {
         setLoadError(err instanceof Error ? err.message : 'Could not load cafe catalog.');
+      })
+      .finally(() => {
+        setLoadingCatalog(false);
       });
   };
 
@@ -109,65 +115,13 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="relative bg-coffee text-cream">
-      {/* ==================== MOBILE-FIRST QUICK HUB (< md) ==================== */}
-      <section className="px-4 pb-6 pt-20 md:hidden">
-        <div className="flex items-center gap-1.5 text-[11px] text-caramel">
-          <MapPin className="h-3.5 w-3.5" />
-          <span>Bandra West · Open 7:30 AM – 11:30 PM</span>
-        </div>
-        <h1 className="mt-2 font-serif text-4xl font-medium leading-tight text-warmwhite">
-          Good Food. <span className="italic text-caramel">Great Mood.</span>
-        </h1>
-
-        {/* Prominent Food Search */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            navigate(`/menu?search=${encodeURIComponent(mobileSearch.trim())}`);
-          }}
-          className="relative mt-4"
-        >
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-caramel" />
-          <input
-            value={mobileSearch}
-            onChange={(e) => setMobileSearch(e.target.value)}
-            placeholder="Search coffee, burgers, pizza..."
-            className="input-field rounded-full py-3.5 pl-11 pr-4"
-          />
-        </form>
-
-        {/* 3 Clear Primary Actions: Dine In / Takeaway / Delivery */}
-        <div className="mt-4 grid grid-cols-3 gap-2.5">
-          <Link
-            to="/bookings"
-            className="flex flex-col items-center gap-1.5 rounded-2xl border border-caramel/30 bg-espresso/80 px-2 py-3.5 text-center"
-          >
-            <CalendarDays className="h-5 w-5 text-caramel" />
-            <span className="text-xs font-semibold text-warmwhite">Dine In</span>
-            <span className="text-[10px] text-mutedgrey">Book Table</span>
-          </Link>
-          <Link
-            to="/menu?mode=pickup"
-            className="flex flex-col items-center gap-1.5 rounded-2xl border border-cream/15 bg-espresso/60 px-2 py-3.5 text-center"
-          >
-            <Store className="h-5 w-5 text-caramel" />
-            <span className="text-xs font-semibold text-warmwhite">Takeaway</span>
-            <span className="text-[10px] text-mutedgrey">Self Pickup</span>
-          </Link>
-          <Link
-            to="/menu?mode=delivery"
-            className="flex flex-col items-center gap-1.5 rounded-2xl border border-cream/15 bg-espresso/60 px-2 py-3.5 text-center"
-          >
-            <Truck className="h-5 w-5 text-caramel" />
-            <span className="text-xs font-semibold text-warmwhite">Delivery</span>
-            <span className="text-[10px] text-mutedgrey">25–35 min</span>
-          </Link>
-        </div>
-
-        <Link to="/menu" className="btn-primary mt-3.5 w-full justify-center py-2.5 text-xs">
-          Explore Digital Menu <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </section>
+      {/* ==================== MOBILE-FIRST HOMEPAGE (< md) ==================== */}
+      <MobileHomeView
+        categories={categories}
+        products={allProducts}
+        onSelectProduct={setSelectedProduct}
+        loading={loadingCatalog}
+      />
 
       {/* ==================== B. FULL-SCREEN 3D HERO (DESKTOP / TABLET) ==================== */}
       <section className="relative hidden min-h-screen items-center overflow-hidden bg-radial-espresso pt-20 md:flex">
@@ -273,7 +227,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* ==================== AUTHENTIC HOSPITALITY INFO STRIP (High Contrast) ==================== */}
-      <div className="info-strip relative z-20">
+      <div className="info-strip relative z-20 hidden md:block">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 text-xs sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-medium">
             <span className="inline-flex items-center gap-1.5">
@@ -319,8 +273,8 @@ export const HomePage: React.FC = () => {
         </div>
       )}
 
-      {/* ==================== C. FEATURED CATEGORIES ==================== */}
-      <section id="categories" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-24 lg:px-8">
+      {/* ==================== C. FEATURED CATEGORIES (DESKTOP / TABLET) ==================== */}
+      <section id="categories" className="mx-auto hidden max-w-7xl px-4 py-12 sm:px-6 md:block md:py-24 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-caramel">
@@ -367,8 +321,8 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* ==================== D. BEST SELLERS ==================== */}
-      <section className="section-contrast py-14 md:py-24">
+      {/* ==================== D. BEST SELLERS (DESKTOP / TABLET — Mobile uses Our Specials) ==================== */}
+      <section className="section-contrast hidden py-14 md:block md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
             <div>

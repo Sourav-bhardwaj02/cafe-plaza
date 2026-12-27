@@ -85,20 +85,75 @@ export const Navbar: React.FC = () => {
       <header
         style={{ transform: 'translate3d(0,0,0)', WebkitBackfaceVisibility: 'hidden', backfaceVisibility: 'hidden' }}
         className={`fixed inset-x-0 top-0 z-[60] will-change-transform transition-all duration-300 ${
-          scrolled || location.pathname !== '/' ? 'glass-nav py-3' : 'bg-transparent py-5'
+          scrolled || location.pathname !== '/' ? 'glass-nav py-2.5 md:py-3' : 'bg-coffee/85 backdrop-blur-md py-2.5 md:bg-transparent md:backdrop-blur-none md:py-5'
         }`}
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 sm:px-6 lg:px-8">
-          {/* Logo */}
-          <Link to="/" className="group flex shrink-0 items-center gap-2 sm:gap-2.5" aria-label="Food Plaza Home">
-            <span className="flex h-8 w-8 items-center justify-center border border-caramel/55 font-serif text-sm font-semibold tracking-wider text-caramel transition-colors duration-300 group-hover:bg-caramel group-hover:text-coffee sm:h-9 sm:w-9 sm:text-base">
+        {/* Mobile Header: Hamburger Left | Logo Centered | Search + Cart Right */}
+        <div className="relative mx-auto flex max-w-7xl items-center justify-between px-3.5 md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label="Toggle mobile menu"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-cream/15 text-cream"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+
+          <Link
+            to="/"
+            className="absolute left-1/2 flex -translate-x-1/2 items-center gap-2"
+            aria-label="Food Plaza Home"
+          >
+            <span className="flex h-7 w-7 items-center justify-center border border-caramel/55 font-serif text-xs font-semibold tracking-wider text-caramel">
               FP
             </span>
             <div className="leading-none">
-              <span className="font-serif text-lg font-semibold tracking-[0.12em] text-warmwhite sm:text-xl sm:tracking-[0.14em]">
+              <span className="font-serif text-base font-semibold tracking-[0.14em] text-warmwhite">
                 FOOD
               </span>
-              <span className="block text-[8px] font-medium uppercase tracking-[0.3em] text-caramel sm:text-[9px] sm:tracking-[0.34em]">
+              <span className="block text-[7.5px] font-medium uppercase tracking-[0.34em] text-caramel">
+                Plaza
+              </span>
+            </div>
+          </Link>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSearchOpen((v) => !v)}
+              aria-label="Search menu"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-cream/15 text-cream/85 transition hover:border-caramel hover:text-caramel"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              aria-label="Open cart"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-cream/15 text-cream/85 transition hover:border-caramel hover:text-caramel"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              {itemCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-caramel px-1 text-[9px] font-bold text-coffee">
+                  {itemCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop / Tablet Header */}
+        <div className="mx-auto hidden max-w-7xl items-center justify-between gap-2 px-6 md:flex lg:px-8">
+          {/* Logo */}
+          <Link to="/" className="group flex shrink-0 items-center gap-2.5" aria-label="Food Plaza Home">
+            <span className="flex h-9 w-9 items-center justify-center border border-caramel/55 font-serif text-base font-semibold tracking-wider text-caramel transition-colors duration-300 group-hover:bg-caramel group-hover:text-coffee">
+              FP
+            </span>
+            <div className="leading-none">
+              <span className="font-serif text-xl font-semibold tracking-[0.14em] text-warmwhite">
+                FOOD
+              </span>
+              <span className="block text-[9px] font-medium uppercase tracking-[0.34em] text-caramel">
                 Plaza
               </span>
             </div>
@@ -275,6 +330,29 @@ export const Navbar: React.FC = () => {
                   {link.label}
                 </button>
               ))}
+              <div className="flex flex-wrap gap-2 border-t border-cream/10 pt-4">
+                <p className="w-full text-[10px] font-semibold uppercase tracking-widest text-mutedgrey">
+                  Color Theme
+                </p>
+                {THEMES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => applyTheme(t.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition ${
+                      theme === t.id
+                        ? 'border-caramel bg-caramel/20 font-semibold text-warmwhite'
+                        : 'border-cream/15 text-cream/80'
+                    }`}
+                  >
+                    <span
+                      className="h-3 w-3 rounded-full border border-cream/30"
+                      style={{ background: `linear-gradient(135deg, ${t.bg} 50%, ${t.swatch} 50%)` }}
+                    />
+                    {t.label}
+                  </button>
+                ))}
+              </div>
               <div className="mt-2 flex gap-3 border-t border-cream/10 pt-4">
                 <Link to="/menu" className="btn-primary flex-1 text-center text-xs">
                   Order Now

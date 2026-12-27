@@ -41,7 +41,17 @@ app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
-      if (origin === config.clientUrl || (!config.isProduction && isAllowedDevLanOrigin(origin))) {
+      const vercelOrigins = [
+        process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+        process.env.VERCEL_PROJECT_PRODUCTION_URL
+          ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+          : '',
+      ].filter(Boolean);
+      if (
+        origin === config.clientUrl ||
+        vercelOrigins.includes(origin) ||
+        (!config.isProduction && isAllowedDevLanOrigin(origin))
+      ) {
         return callback(null, true);
       }
       callback(null, false);
@@ -101,13 +111,20 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/delivery', deliveryRoutes);
 app.use('/api/reservations', reservationLimiter, reservationRoutes);
 
-// Serve built client in production if present
-const clientDist = path.resolve(__dirname, '../../client/dist');
-app.use(express.static(clientDist));
-app.get(/^(?!\/api).*/, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  res.sendFile(path.join(clientDist, 'index.html'));
+// JSON 404 for unknown API endpoints
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found' });
 });
+
+// Serve built client on persistent Node hosts (Vercel CDN serves client/dist directly)
+if (process.env.VERCEL !== '1') {
+  const clientDist = path.resolve(__dirname, '../../client/dist');
+  app.use(express.static(clientDist));
+  app.get(/^(?!\/api).*/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('[API Error]', err);

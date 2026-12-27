@@ -34,8 +34,9 @@ export const MobileBottomNav: React.FC = () => {
         backfaceVisibility: 'hidden',
         WebkitBackdropFilter: 'blur(22px)',
         backdropFilter: 'blur(22px)',
+        paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))',
       }}
-      className="fixed inset-x-3 bottom-3 z-[60] rounded-2xl border border-caramel/25 bg-espresso/70 px-1.5 py-2 shadow-[0_14px_40px_rgba(0,0,0,0.65)] will-change-transform md:hidden"
+      className="fixed inset-x-3 bottom-2.5 z-[60] rounded-2xl border border-caramel/25 bg-espresso/80 px-1.5 pt-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.65)] will-change-transform md:hidden"
     >
       <div className="mx-auto grid max-w-md grid-cols-5">
         {links.map((item) => (
@@ -43,9 +44,15 @@ export const MobileBottomNav: React.FC = () => {
             key={item.to}
             to={item.to}
             className={`relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-medium transition ${
-              item.match ? 'text-caramel' : 'text-cream/70'
+              item.match ? 'text-caramel' : 'text-cream/70 active:text-cream'
             }`}
           >
+            {item.match && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-1.5 h-0.5 w-6 rounded-full bg-caramel"
+              />
+            )}
             <div className="relative">
               <item.icon className="h-5 w-5" />
               {item.badge && item.badge > 0 ? (

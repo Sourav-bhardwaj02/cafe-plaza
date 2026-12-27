@@ -33,12 +33,12 @@ interface PaymentConfig {
 }
 
 export const CheckoutPage: React.FC = () => {
-  const { items, totals, hasPriceChanges, hasUnavailableItems, acknowledgePrices, fetchCart, clearCart } = useCartStore();
+  const { items, totals, lastOrderType, hasPriceChanges, hasUnavailableItems, acknowledgePrices, fetchCart, clearCart } = useCartStore();
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const idempotencyRef = useRef<{ sig: string; key: string } | null>(null);
 
-  const [orderType, setOrderType] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
+  const [orderType, setOrderType] = useState<'DELIVERY' | 'PICKUP'>(lastOrderType || 'DELIVERY');
   const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'COD'>('RAZORPAY');
   const [payConfig, setPayConfig] = useState<PaymentConfig | null>(null);
 

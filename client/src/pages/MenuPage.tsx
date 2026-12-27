@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { BookOpen, LayoutGrid, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { subscribeCatalogUpdates } from '../lib/realtime';
+import { useCartStore } from '../store/useCartStore';
 import type { Category, Product } from '../types';
 import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
@@ -16,7 +17,22 @@ export const MenuPage: React.FC = () => {
   const [fetching, setFetching] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'book'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'book'>(() =>
+    params.get('view') === 'book' ? 'book' : 'grid',
+  );
+  const fetchCart = useCartStore((s) => s.fetchCart);
+
+  useEffect(() => {
+    const view = params.get('view');
+    if (view === 'book') setViewMode('book');
+    else if (view === 'grid') setViewMode('grid');
+  }, [params]);
+
+  useEffect(() => {
+    const mode = params.get('mode');
+    if (mode === 'pickup') fetchCart('PICKUP');
+    else if (mode === 'delivery') fetchCart('DELIVERY');
+  }, [params, fetchCart]);
 
   const search = params.get('search') || '';
   const category = params.get('category') || 'all';

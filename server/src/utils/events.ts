@@ -28,8 +28,20 @@ if (typeof keepAlive.unref === 'function') {
 export function subscribeSse(res: Response, channel: EventChannel) {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
+
+  // Vercel Serverless Functions time out on long-lived SSE sockets; respond cleanly with retry hint
+  if (process.env.VERCEL === '1') {
+    res.setHeader('Connection', 'close');
+    res.flushHeaders?.();
+    res.write(
+      `retry: 30000\nevent: connected\ndata: ${JSON.stringify({ channel, serverless: true, at: new Date().toISOString() })}\n\n`,
+    );
+    res.end();
+    return () => {};
+  }
+
+  res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
 
   const client: SseClient = {
