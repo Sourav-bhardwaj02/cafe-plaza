@@ -232,7 +232,7 @@ export const ReviewsModule: React.FC<{
           <p className="mt-2 text-sm text-cream/85">“{r.comment}”</p>
           {r.adminReply && (
             <p className="mt-2 rounded-xl border border-caramel/25 bg-coffee/70 p-3 text-xs text-caramel">
-              <strong>Plaza Cafe Reply:</strong> {r.adminReply}
+              <strong>Food Plaza Reply:</strong> {r.adminReply}
             </p>
           )}
           <div className="mt-3 flex gap-2">

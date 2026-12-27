@@ -55,6 +55,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../lib/api';
+import { subscribeAdminEvents } from '../lib/realtime';
 import { formatDateTime, formatINR, getStatusLabel } from '../lib/format';
 import { useAuthStore } from '../store/useAuthStore';
 import type {
@@ -275,9 +276,15 @@ export const AdminPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (user?.role === 'ADMIN') {
+    if (user?.role !== 'ADMIN') return;
+    loadAll();
+    const token = localStorage.getItem('plaza_token') || '';
+    if (!token) return;
+    // Real-time SSE sync: instant refresh when orders, payments, or reservations arrive
+    const unsub = subscribeAdminEvents(token, () => {
       loadAll();
-    }
+    });
+    return unsub;
   }, [user]);
 
   const handleAdminLogin = async (e: React.FormEvent) => {
@@ -306,7 +313,7 @@ export const AdminPage: React.FC = () => {
             <Shield className="h-5 w-5" />
           </span>
           <h1 className="mt-4 text-center font-serif text-4xl text-warmwhite">
-            PLAZA CAFE Admin
+            FOOD PLAZA Admin
           </h1>
           <p className="mt-1 text-center text-xs text-mutedgrey">
             Role-protected management application. Customer accounts cannot access this panel.
@@ -464,7 +471,7 @@ export const AdminPage: React.FC = () => {
               <Coffee className="h-4 w-4" />
             </span>
             <div>
-              <p className="font-serif text-xl tracking-[0.12em] text-warmwhite">PLAZA CAFE</p>
+              <p className="font-serif text-xl tracking-[0.12em] text-warmwhite">FOOD PLAZA</p>
               <p className="text-[9px] uppercase tracking-[0.28em] text-caramel">Admin Panel</p>
             </div>
           </div>

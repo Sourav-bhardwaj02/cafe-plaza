@@ -1,7 +1,9 @@
 import { Router } from 'express';
+import type express from 'express';
 import { config } from '../config.js';
 import { db, genId } from '../db.js';
 import { optionalAuth, type AuthRequest } from '../middleware/auth.js';
+import { emitEvent } from '../utils/events.js';
 import {
   getRazorpayClient,
   verifyRazorpaySignature,
@@ -11,12 +13,39 @@ import {
 const router = Router();
 
 router.get('/config', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.json({
     razorpayConfigured: config.hasRazorpay,
     razorpayKeyId: config.hasRazorpay ? config.razorpayKeyId : null,
     demoPaymentMode: !config.hasRazorpay && config.demoPaymentMode,
     codEnabled: db.get().settings.codEnabled,
     merchantName: db.get().settings.cafeName,
+  });
+});
+
+// Check actual server-side payment status (used after interrupted payment / network timeout)
+router.get('/order/:orderId/status', optionalAuth, (req: AuthRequest, res) => {
+  const store = db.get();
+  const order = store.orders.find(
+    (o) => o.id === req.params.orderId || o.orderNumber === req.params.orderId,
+  );
+  if (!order) {
+    res.status(404).json({ error: 'Order not found' });
+    return;
+  }
+  const latestPayment = store.payments
+    .filter((p) => p.orderId === order.id)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json({
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    orderStatus: order.status,
+    paymentStatus: order.paymentStatus,
+    totalAmount: order.totalAmount,
+    paid: order.paymentStatus === 'PAID',
+    latestPaymentStatus: latestPayment?.status || null,
   });
 });
 
@@ -156,6 +185,8 @@ router.post('/razorpay/verify', optionalAuth, (req: AuthRequest, res) => {
 
   clearOwnerCart(req);
   db.save();
+  emitEvent('admin', 'order:updated', { orderId: order.id, status: order.status, paymentStatus: order.paymentStatus });
+  emitEvent(`order:${order.id}`, 'order:updated', { orderId: order.id, status: order.status, paymentStatus: order.paymentStatus });
   res.json({ verified: true, order });
 });
 
@@ -209,13 +240,20 @@ router.post('/demo-confirm', optionalAuth, (req: AuthRequest, res) => {
 
   clearOwnerCart(req);
   db.save();
+  emitEvent('admin', 'order:updated', { orderId: order.id, status: order.status, paymentStatus: order.paymentStatus });
+  emitEvent(`order:${order.id}`, 'order:updated', { orderId: order.id, status: order.status, paymentStatus: order.paymentStatus });
   res.json({ verified: true, isDemo: true, order });
 });
 
-// 4. Razorpay Webhook handler
+// 4. Razorpay Webhook handler (verifies HMAC against exact raw request body)
 router.post('/razorpay/webhook', (req, res) => {
   const sig = String(req.headers['x-razorpay-signature'] || '');
-  const rawBody = JSON.stringify(req.body || {});
+  const rawBody = (req as express.Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body || {});
+
+  if (config.isProduction && !config.razorpayWebhookSecret) {
+    res.status(503).json({ error: 'Webhook verification secret not configured' });
+    return;
+  }
   if (config.razorpayWebhookSecret && !verifyWebhookSignature(rawBody, sig)) {
     res.status(400).json({ error: 'Invalid webhook signature' });
     return;
@@ -237,6 +275,8 @@ router.post('/razorpay/webhook', (req, res) => {
           at: new Date().toISOString(),
           note: `Webhook confirmed (${paymentEntity.id})`,
         });
+        emitEvent('admin', 'order:updated', { orderId: order.id, status: order.status, paymentStatus: order.paymentStatus });
+        emitEvent(`order:${order.id}`, 'order:updated', { orderId: order.id, status: order.status, paymentStatus: order.paymentStatus });
       }
       db.save();
     }

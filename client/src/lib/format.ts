@@ -18,11 +18,11 @@ export const formatDateTime = (iso?: string) => {
 export const ORDER_STEPS = [
   { key: 'ORDER_PLACED', label: 'Order Placed', desc: 'We have received your order' },
   { key: 'PAYMENT_CONFIRMED', label: 'Payment Confirmed', desc: 'Payment verified securely' },
-  { key: 'ORDER_ACCEPTED', label: 'Order Accepted', desc: 'Confirmed by Plaza Cafe kitchen' },
+  { key: 'ORDER_ACCEPTED', label: 'Order Accepted', desc: 'Confirmed by Food Plaza kitchen' },
   { key: 'PREPARING', label: 'Preparing Your Food', desc: 'Freshly brewed & crafted to order' },
   { key: 'READY_FOR_PICKUP', label: 'Ready for Pickup', desc: 'Packed hot and quality checked' },
   { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', desc: 'On the way to your doorstep' },
-  { key: 'DELIVERED', label: 'Delivered', desc: 'Enjoy your Plaza Cafe moment' },
+  { key: 'DELIVERED', label: 'Delivered', desc: 'Enjoy your Food Plaza moment' },
 ] as const;
 
 export const getStatusLabel = (status: string) => {

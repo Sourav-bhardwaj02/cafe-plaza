@@ -130,11 +130,9 @@ export const CartPage: React.FC = () => {
                   <span>GST & Taxes</span>
                   <span className="text-cream">{formatINR(totals.tax)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Delivery Charge</span>
-                  <span className="text-cream">
-                    {totals.deliveryCharge === 0 ? 'FREE' : formatINR(totals.deliveryCharge)}
-                  </span>
+                <div className="flex justify-between text-xs text-mutedgrey/80">
+                  <span>Delivery Fee</span>
+                  <span>Selected at checkout</span>
                 </div>
                 <div className="flex justify-between border-t border-cream/10 pt-3 text-lg font-semibold text-warmwhite">
                   <span>Total Payable</span>

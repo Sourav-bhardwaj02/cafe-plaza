@@ -35,12 +35,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setSession: (token, user) => {
     localStorage.setItem('plaza_token', token);
     set({ token, user, loading: false });
+    // Notify cart store to refresh account-backed merged cart across devices
+    window.dispatchEvent(new CustomEvent('plaza:auth-changed'));
   },
 
   logout: () => {
     api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     localStorage.removeItem('plaza_token');
     set({ token: null, user: null });
+    window.dispatchEvent(new CustomEvent('plaza:auth-changed'));
   },
 
   toggleFavourite: async (productId: string) => {
@@ -52,3 +55,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ user: { ...current, favouriteIds: data.favouriteIds } });
   },
 }));
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('plaza:auth-expired', () => {
+    localStorage.removeItem('plaza_token');
+    useAuthStore.setState({ token: null, user: null, loading: false });
+  });
+}

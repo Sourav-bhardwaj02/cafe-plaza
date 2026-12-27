@@ -1,4 +1,4 @@
-# PLAZA CAFE — Premium 3D Cafe Website & Online Ordering Platform
+# FOOD PLAZA — Premium 3D Cafe Website & Online Ordering Platform
 
 A full-stack cafe website and online ordering system featuring an interactive **Three.js / React Three Fiber** hero, bespoke editorial cafe photography, dynamic menu & product customisation, persistent cart, **Razorpay** server-side order creation & signature verification (with clearly marked Sandbox Demo Mode), **live order tracking**, protected **Admin Dashboard**, and **Delivery Personnel Dashboard**.
 

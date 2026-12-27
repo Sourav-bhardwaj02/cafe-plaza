@@ -794,7 +794,7 @@ export const createSeedData = () => {
 
   const settings: SettingsRecord = {
     id: 'default',
-    cafeName: 'PLAZA CAFE',
+    cafeName: 'FOOD PLAZA',
     tagline: 'YOUR DAILY DOSE OF HAPPINESS',
     logoUrl: null,
     contactNumber: '+91 98765 43210',
@@ -930,7 +930,7 @@ export const createSeedData = () => {
       statusHistory: [
         { status: 'ORDER_PLACED', at: new Date(Date.now() - 900000).toISOString(), note: 'Order placed by customer' },
         { status: 'PAYMENT_CONFIRMED', at: new Date(Date.now() - 860000).toISOString(), note: 'Payment verified' },
-        { status: 'ORDER_ACCEPTED', at: new Date(Date.now() - 600000).toISOString(), note: 'Accepted by Plaza Cafe kitchen' },
+        { status: 'ORDER_ACCEPTED', at: new Date(Date.now() - 600000).toISOString(), note: 'Accepted by Food Plaza kitchen' },
         { status: 'PREPARING', at: new Date(Date.now() - 300000).toISOString(), note: 'Your sourdough pizza is in the oven' },
       ],
       createdAt: new Date(Date.now() - 900000).toISOString(),

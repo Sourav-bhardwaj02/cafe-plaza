@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -11,7 +11,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import { formatINR } from '../lib/format';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
@@ -33,9 +33,10 @@ interface PaymentConfig {
 }
 
 export const CheckoutPage: React.FC = () => {
-  const { items, totals, fetchCart, clearCart } = useCartStore();
+  const { items, totals, hasPriceChanges, hasUnavailableItems, acknowledgePrices, fetchCart, clearCart } = useCartStore();
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
+  const idempotencyRef = useRef<{ sig: string; key: string } | null>(null);
 
   const [orderType, setOrderType] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
   const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'COD'>('RAZORPAY');
@@ -78,6 +79,25 @@ export const CheckoutPage: React.FC = () => {
     api<PaymentConfig>('/api/payments/config')
       .then(setPayConfig)
       .catch(() => {});
+
+    // Recovery check: if a previous payment was interrupted, check true server-side status first
+    const pendingOrderId = sessionStorage.getItem('plaza_pending_order_id');
+    if (pendingOrderId) {
+      api<{ paid: boolean; orderNumber: string; orderId: string }>(
+        `/api/payments/order/${encodeURIComponent(pendingOrderId)}/status`,
+      )
+        .then((st) => {
+          if (st.paid) {
+            sessionStorage.removeItem('plaza_pending_order_id');
+            setError(
+              `Your recent order ${st.orderNumber} is already paid! You can track it from Track Order.`,
+            );
+          }
+        })
+        .catch(() => {
+          sessionStorage.removeItem('plaza_pending_order_id');
+        });
+    }
   }, []);
 
   const loadRazorpayScript = () =>
@@ -98,11 +118,32 @@ export const CheckoutPage: React.FC = () => {
       return;
     }
 
+    const orderableItems = items.filter((i) => !i.unavailable);
+    if (orderableItems.length === 0) {
+      setError('All items in your cart are currently unavailable.');
+      return;
+    }
+
+    const cartSig = JSON.stringify({
+      orderType,
+      paymentMethod,
+      coupon: totals.appliedCoupon,
+      total: totals.totalAmount,
+      items: orderableItems.map((i) => [i.id, i.quantity, i.unitPrice]),
+    });
+    if (!idempotencyRef.current || idempotencyRef.current.sig !== cartSig) {
+      idempotencyRef.current = {
+        sig: cartSig,
+        key: `ord_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
+      };
+    }
+
     setSubmitting(true);
     setAnimState('INITIATING');
     try {
       const orderRes = await api<{ order: Order }>('/api/orders', {
         method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyRef.current.key },
         body: JSON.stringify({
           orderType,
           paymentMethod,
@@ -115,7 +156,8 @@ export const CheckoutPage: React.FC = () => {
               : null,
           deliveryInstructions,
           couponCode: totals.appliedCoupon,
-          items: items.map((i) => ({
+          expectedTotal: totals.totalAmount,
+          items: orderableItems.map((i) => ({
             productId: i.productId,
             quantity: i.quantity,
             selectedVariant: i.selectedVariant,
@@ -132,16 +174,17 @@ export const CheckoutPage: React.FC = () => {
       });
 
       const createdOrder = orderRes.order;
+      idempotencyRef.current = null;
 
       if (paymentMethod === 'COD') {
-        setAnimState('SUCCESS');
+        setAnimState('IDLE');
+        sessionStorage.removeItem('plaza_pending_order_id');
         await clearCart();
-        setTimeout(() => {
-          setAnimState('IDLE');
-          navigate(`/payment/success`, { state: { order: createdOrder } });
-        }, 700);
+        navigate(`/payment/success`, { state: { order: createdOrder } });
         return;
       }
+
+      sessionStorage.setItem('plaza_pending_order_id', createdOrder.id);
 
       // Create Razorpay order on backend
       const rzp = await api<{
@@ -173,7 +216,7 @@ export const CheckoutPage: React.FC = () => {
         key: rzp.keyId,
         amount: rzp.amount,
         currency: rzp.currency,
-        name: rzp.merchantName || 'PLAZA CAFE',
+        name: rzp.merchantName || 'FOOD PLAZA',
         description: `Order ${createdOrder.orderNumber}`,
         order_id: rzp.razorpayOrderId,
         prefill: {
@@ -233,7 +276,15 @@ export const CheckoutPage: React.FC = () => {
       checkout.open();
     } catch (err) {
       setAnimState('IDLE');
-      setError(err instanceof Error ? err.message : 'Checkout failed');
+      if (err instanceof ApiError && err.code === 'PRICE_CHANGED') {
+        await fetchCart(orderType);
+        setError(
+          err.message ||
+            'Menu prices changed while you were checking out. Please review the updated total and try again.',
+        );
+      } else {
+        setError(err instanceof Error ? err.message : 'Checkout failed');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -256,14 +307,12 @@ export const CheckoutPage: React.FC = () => {
           outcome,
         }),
       });
-      setAnimState('SUCCESS');
+      setAnimState('IDLE');
+      sessionStorage.removeItem('plaza_pending_order_id');
       await clearCart();
-      setTimeout(() => {
-        setAnimState('IDLE');
-        navigate('/payment/success', {
-          state: { order: res.order, isDemo: true },
-        });
-      }, 750);
+      navigate('/payment/success', {
+        state: { order: res.order, isDemo: true },
+      });
     } catch (err) {
       setAnimState('FAILED');
       setTimeout(() => {
@@ -308,6 +357,23 @@ export const CheckoutPage: React.FC = () => {
               <code>RAZORPAY_KEY_SECRET</code> to <code>.env</code> for live Razorpay Standard
               Checkout. No real money is charged in sandbox mode.
             </span>
+          </div>
+        )}
+
+        {(hasPriceChanges || hasUnavailableItems) && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
+            <span>
+              {hasUnavailableItems
+                ? 'One or more items in your cart are sold out and excluded from totals.'
+                : 'Menu prices updated since these items were added. Totals already reflect live prices.'}
+            </span>
+            <button
+              type="button"
+              onClick={() => acknowledgePrices()}
+              className="shrink-0 rounded-full bg-amber-400 px-3.5 py-1.5 font-semibold text-coffee"
+            >
+              Confirm Updated Cart
+            </button>
           </div>
         )}
 
@@ -554,12 +620,14 @@ export const CheckoutPage: React.FC = () => {
                   <span>Taxes (GST)</span>
                   <span className="text-cream">{formatINR(totals.tax)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Delivery Fee</span>
-                  <span className="text-cream">
-                    {totals.deliveryCharge === 0 ? 'FREE' : formatINR(totals.deliveryCharge)}
-                  </span>
-                </div>
+                {orderType === 'DELIVERY' && (
+                  <div className="flex justify-between">
+                    <span>Delivery Fee</span>
+                    <span className="text-cream">
+                      {totals.deliveryCharge === 0 ? 'FREE' : formatINR(totals.deliveryCharge)}
+                    </span>
+                  </div>
+                )}
                 <div className="mt-3 flex justify-between border-t border-cream/10 pt-3 text-lg font-semibold text-warmwhite">
                   <span>Grand Total</span>
                   <span className="text-caramel">{formatINR(totals.totalAmount)}</span>
@@ -585,7 +653,7 @@ export const CheckoutPage: React.FC = () => {
                     : `Pay Securely • ${formatINR(totals.totalAmount)}`}
               </button>
               <p className="mt-3 text-center text-[11px] text-mutedgrey">
-                Merchant displayed as <strong>PLAZA CAFE</strong> • 256-bit encrypted checkout
+                Merchant displayed as <strong>FOOD PLAZA</strong> • 256-bit encrypted checkout
               </p>
             </div>
           </div>
@@ -606,7 +674,7 @@ export const CheckoutPage: React.FC = () => {
             <span className="rounded-full bg-amber-500/20 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-amber-300">
               Razorpay Sandbox Demo
             </span>
-            <h3 className="mt-3 font-serif text-3xl text-warmwhite">PLAZA CAFE</h3>
+            <h3 className="mt-3 font-serif text-3xl text-warmwhite">FOOD PLAZA</h3>
             <p className="text-xs text-mutedgrey">
               Order {demoModal.order.orderNumber} • Amount{' '}
               <strong className="text-caramel">{formatINR(demoModal.order.totalAmount)}</strong>

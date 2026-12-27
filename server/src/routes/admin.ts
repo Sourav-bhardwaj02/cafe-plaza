@@ -1,9 +1,35 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { db, genId, logActivity } from '../db.js';
-import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
+import jwt from 'jsonwebtoken';
+import { config } from '../config.js';
+import { db, genId, logActivity, withDbLock } from '../db.js';
+import { requireAuth, requireRole, type AuthPayload, type AuthRequest } from '../middleware/auth.js';
+import { emitEvent, subscribeSse } from '../utils/events.js';
+import { isValidOrderTransition, pickAllowed, sanitizeCsvCell } from '../utils/validation.js';
 
 const router = Router();
+
+// SSE stream for authenticated admins (accepts Authorization header or ?token= for EventSource)
+router.get('/events', (req, res) => {
+  const header = req.headers.authorization;
+  const queryToken = typeof req.query.token === 'string' ? req.query.token : '';
+  const token = header?.startsWith('Bearer ') ? header.slice(7) : queryToken;
+  if (!token) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+  try {
+    const decoded = jwt.verify(token, config.jwtSecret) as AuthPayload;
+    if (decoded.role !== 'ADMIN') {
+      res.status(403).json({ error: 'Forbidden' });
+      return;
+    }
+    subscribeSse(res, 'admin');
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired session token' });
+  }
+});
+
 router.use(requireAuth, requireRole('ADMIN'));
 
 router.get('/overview', (_req, res) => {
@@ -55,15 +81,24 @@ router.get('/overview', (_req, res) => {
   }
   const paymentMethods = [...methodBreakdownMap.entries()].map(([name, value]) => ({ name, value }));
 
-  const revenueTrend = [
-    { day: 'Mon', revenue: 4200, orders: 8 },
-    { day: 'Tue', revenue: 5100, orders: 10 },
-    { day: 'Wed', revenue: 4850, orders: 9 },
-    { day: 'Thu', revenue: 6400, orders: 12 },
-    { day: 'Fri', revenue: 8900, orders: 16 },
-    { day: 'Sat', revenue: 11200, orders: 21 },
-    { day: 'Sun', revenue: Math.max(9800, Math.round(totalRevenue)), orders: Math.max(18, orders.length) },
-  ];
+  const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const revenueTrend: Array<{ day: string; date: string; revenue: number; orders: number }> = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - offset);
+    const iso = d.toISOString().slice(0, 10);
+    const dayOrders = orders.filter((o) => o.createdAt.slice(0, 10) === iso);
+    const dayPaidRev = dayOrders
+      .filter((o) => o.paymentStatus === 'PAID' || o.status === 'DELIVERED')
+      .reduce((s, o) => s + o.totalAmount, 0);
+    revenueTrend.push({
+      day: dayLabels[d.getDay()],
+      date: iso,
+      revenue: Math.round(dayPaidRev),
+      orders: dayOrders.length,
+    });
+  }
 
   res.json({
     stats: {
@@ -95,7 +130,7 @@ router.get('/orders', (_req, res) => {
   res.json({ orders: db.get().orders });
 });
 
-router.patch('/orders/:id/status', (req, res) => {
+router.patch('/orders/:id/status', (req: AuthRequest, res) => {
   const { status, note, assignedPersonnelId } = req.body || {};
   const store = db.get();
   const order = store.orders.find((o) => o.id === req.params.id);
@@ -105,11 +140,17 @@ router.patch('/orders/:id/status', (req, res) => {
   }
   const now = new Date().toISOString();
   if (status) {
+    if (!isValidOrderTransition(order.status, String(status))) {
+      res.status(409).json({
+        error: `Cannot move order from ${order.status.replace(/_/g, ' ')} to ${String(status).replace(/_/g, ' ')}.`,
+      });
+      return;
+    }
     order.status = status;
     order.statusHistory.push({
       status,
       at: now,
-      note: note || `Status updated to ${status.replace(/_/g, ' ')}`,
+      note: note || `Status updated to ${String(status).replace(/_/g, ' ')}`,
     });
     if (status === 'CANCELLED' && order.paymentStatus === 'PAID') {
       order.paymentStatus = 'REFUNDED' as never;
@@ -119,32 +160,48 @@ router.patch('/orders/:id/status', (req, res) => {
     order.assignedPersonnelId = assignedPersonnelId || null;
   }
   order.updatedAt = now;
+  logActivity(
+    req.user?.email || 'admin',
+    'UPDATE_ORDER_STATUS',
+    order.orderNumber,
+    `Status: ${order.status}`,
+  );
   db.save();
+  emitEvent('admin', 'order:updated', { orderId: order.id, status: order.status, paymentStatus: order.paymentStatus });
+  emitEvent(`order:${order.id}`, 'order:updated', { orderId: order.id, status: order.status, paymentStatus: order.paymentStatus });
   res.json({ order });
 });
 
 // Menu Management
 router.get('/products', (_req, res) => {
-  res.json({ products: db.get().products, categories: db.get().categories });
+  res.json({
+    products: db.get().products.filter((p) => !(p as { archivedAt?: string | null }).archivedAt),
+    categories: db.get().categories.filter((c) => !(c as { archivedAt?: string | null }).archivedAt),
+  });
 });
 
-router.post('/products', (req, res) => {
+router.post('/products', (req: AuthRequest, res) => {
   const store = db.get();
   const b = req.body || {};
   const cat = store.categories.find((c) => c.id === b.categoryId) || store.categories[0];
-  if (!b.name || !b.price) {
-    res.status(400).json({ error: 'Product name and price are required' });
+  const numericPrice = Number(b.price);
+  if (!b.name || !String(b.name).trim() || !Number.isFinite(numericPrice) || numericPrice <= 0) {
+    res.status(400).json({ error: 'Valid product name and positive price are required' });
     return;
   }
   const now = new Date().toISOString();
+  const baseSlug = String(b.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  const slug = store.products.some((p) => p.slug === baseSlug)
+    ? `${baseSlug}-${Date.now().toString(36).slice(-4)}`
+    : baseSlug;
   const product = {
     id: genId('prod'),
     categoryId: cat.id,
     categorySlug: cat.slug,
     name: String(b.name).trim(),
-    slug: String(b.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
-    description: String(b.description || 'Crafted fresh at Plaza Cafe.').trim(),
-    price: Number(b.price),
+    slug,
+    description: String(b.description || 'Crafted fresh at Food Plaza.').trim(),
+    price: Math.round(numericPrice),
     imageUrl: String(b.imageUrl || cat.imageUrl),
     isVeg: b.isVeg !== false,
     isAvailable: b.isAvailable !== false,
@@ -157,7 +214,7 @@ router.post('/products', (req, res) => {
     ingredients: Array.isArray(b.ingredients) ? b.ingredients : ['Fresh House Ingredients'],
     rating: 4.8,
     reviewCount: 0,
-    prepTimeMins: Number(b.prepTimeMins || 12),
+    prepTimeMins: Math.max(1, Number(b.prepTimeMins || 12)),
     variants: Array.isArray(b.variants) && b.variants.length > 0
       ? b.variants
       : [{ id: genId('v'), name: 'Regular', priceDelta: 0, isDefault: true }],
@@ -166,11 +223,13 @@ router.post('/products', (req, res) => {
     updatedAt: now,
   };
   store.products.unshift(product);
+  logActivity(req.user?.email || 'admin', 'CREATE_PRODUCT', product.name, `₹${product.price}`);
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'products', action: 'create', id: product.id });
   res.status(201).json({ product });
 });
 
-router.patch('/products/:id', (req, res) => {
+router.patch('/products/:id', (req: AuthRequest, res) => {
   const store = db.get();
   const product = store.products.find((p) => p.id === req.params.id);
   if (!product) {
@@ -187,7 +246,14 @@ router.patch('/products/:id', (req, res) => {
   }
   if (b.name !== undefined) product.name = String(b.name).trim();
   if (b.description !== undefined) product.description = String(b.description).trim();
-  if (b.price !== undefined) product.price = Number(b.price);
+  if (b.price !== undefined) {
+    const numericPrice = Number(b.price);
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      res.status(400).json({ error: 'Price must be a positive number' });
+      return;
+    }
+    product.price = Math.round(numericPrice);
+  }
   if (b.imageUrl !== undefined) product.imageUrl = String(b.imageUrl);
   if (b.isVeg !== undefined) product.isVeg = Boolean(b.isVeg);
   if (b.isAvailable !== undefined) product.isAvailable = Boolean(b.isAvailable);
@@ -201,15 +267,32 @@ router.patch('/products/:id', (req, res) => {
     (product as { customizationGroupIds?: string[] }).customizationGroupIds = b.customizationGroupIds;
   }
   product.updatedAt = new Date().toISOString();
+  logActivity(req.user?.email || 'admin', 'UPDATE_PRODUCT', product.name, `₹${product.price}`);
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'products', action: 'update', id: product.id });
   res.json({ product });
 });
 
-router.delete('/products/:id', (req, res) => {
+router.delete('/products/:id', (req: AuthRequest, res) => {
   const store = db.get();
-  store.products = store.products.filter((p) => p.id !== req.params.id);
+  const product = store.products.find((p) => p.id === req.params.id);
+  if (!product) {
+    res.status(404).json({ error: 'Product not found' });
+    return;
+  }
+  // Soft-archive if historical orders reference this product so order history stays intact
+  const referencedInOrders = store.orders.some((o) => o.items.some((i) => i.productId === product.id));
+  if (referencedInOrders) {
+    product.isAvailable = false;
+    (product as { archivedAt?: string | null }).archivedAt = new Date().toISOString();
+    logActivity(req.user?.email || 'admin', 'ARCHIVE_PRODUCT', product.name, 'Referenced by past orders');
+  } else {
+    store.products = store.products.filter((p) => p.id !== req.params.id);
+    logActivity(req.user?.email || 'admin', 'DELETE_PRODUCT', product.name);
+  }
   db.save();
-  res.json({ ok: true });
+  emitEvent('public', 'catalog:updated', { resource: 'products', action: 'delete', id: req.params.id });
+  res.json({ ok: true, archived: referencedInOrders });
 });
 
 // Coupons / Offers Management
@@ -238,6 +321,7 @@ router.post('/coupons', (req, res) => {
   };
   store.coupons.unshift(coupon);
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'coupons', action: 'create', id: coupon.id });
   res.status(201).json({ coupon });
 });
 
@@ -248,8 +332,12 @@ router.patch('/coupons/:id', (req, res) => {
     res.status(404).json({ error: 'Coupon not found' });
     return;
   }
-  Object.assign(coupon, req.body);
+  const allowed = pickAllowed(req.body, [
+    'code', 'title', 'description', 'discountPercent', 'maxDiscount', 'minOrderValue', 'expiresAt', 'isActive',
+  ]);
+  Object.assign(coupon, allowed);
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'coupons', action: 'update', id: coupon.id });
   res.json({ coupon });
 });
 
@@ -257,6 +345,7 @@ router.delete('/coupons/:id', (req, res) => {
   const store = db.get();
   store.coupons = store.coupons.filter((c) => c.id !== req.params.id);
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'coupons', action: 'delete', id: req.params.id });
   res.json({ ok: true });
 });
 
@@ -302,6 +391,7 @@ router.post('/categories', (req, res) => {
   };
   store.categories.push(category);
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'categories', action: 'create', id: category.id });
   res.status(201).json({ category });
 });
 
@@ -312,16 +402,32 @@ router.patch('/categories/:id', (req, res) => {
     res.status(404).json({ error: 'Category not found' });
     return;
   }
-  Object.assign(category, req.body || {});
+  const allowed = pickAllowed(req.body, ['name', 'slug', 'description', 'imageUrl', 'displayOrder', 'isActive']);
+  Object.assign(category, allowed);
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'categories', action: 'update', id: category.id });
   res.json({ category });
 });
 
 router.delete('/categories/:id', (req, res) => {
   const store = db.get();
-  store.categories = store.categories.filter((c) => c.id !== req.params.id);
+  const cat = store.categories.find((c) => c.id === req.params.id);
+  if (!cat) {
+    res.status(404).json({ error: 'Category not found' });
+    return;
+  }
+  const hasProducts = store.products.some(
+    (p) => p.categoryId === cat.id && !(p as { archivedAt?: string | null }).archivedAt,
+  );
+  if (hasProducts) {
+    cat.isActive = false;
+    (cat as { archivedAt?: string | null }).archivedAt = new Date().toISOString();
+  } else {
+    store.categories = store.categories.filter((c) => c.id !== req.params.id);
+  }
   db.save();
-  res.json({ ok: true });
+  emitEvent('public', 'catalog:updated', { resource: 'categories', action: 'delete', id: req.params.id });
+  res.json({ ok: true, archived: hasProducts });
 });
 
 // Customization Groups & Options Management
@@ -357,6 +463,7 @@ router.post('/customizations', (req: AuthRequest, res) => {
   store.customizationGroups.unshift(group);
   logActivity(req.user?.email || 'admin', 'CREATE_CUSTOMIZATION', group.name);
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'customizations', action: 'create', id: group.id });
   res.status(201).json({ group });
 });
 
@@ -384,6 +491,7 @@ router.patch('/customizations/:id', (req, res) => {
     }));
   }
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'customizations', action: 'update', id: group.id });
   res.json({ group });
 });
 
@@ -398,6 +506,7 @@ router.delete('/customizations/:id', (req, res) => {
     }
   });
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'customizations', action: 'delete', id: gid });
   res.json({ ok: true });
 });
 
@@ -421,6 +530,7 @@ router.post('/customizations/:id/attach', (req, res) => {
   }
   product.customizationGroupIds = [...current];
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'customizations', action: 'attach', id: product.id });
   res.json({ product });
 });
 
@@ -458,9 +568,9 @@ router.get('/payments/export', (_req, res) => {
       ];
     }),
   ];
-  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-  res.setHeader('Content-Type', 'text/csv');
-  res.setHeader('Content-Disposition', 'attachment; filename="plaza-cafe-payments.csv"');
+  const csv = rows.map((r) => r.map((v) => sanitizeCsvCell(v)).join(',')).join('\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="food-plaza-payments.csv"');
   res.send(csv);
 });
 
@@ -503,6 +613,7 @@ router.patch('/reservations/:id/status', (req, res) => {
   reservation.status = status;
   reservation.updatedAt = new Date().toISOString();
   db.save();
+  emitEvent('admin', 'reservation:updated', { reservationId: reservation.id, status });
   res.json({ reservation });
 });
 
@@ -555,8 +666,11 @@ router.patch('/tables/:id', (req: AuthRequest, res) => {
     res.status(404).json({ error: 'Table not found' });
     return;
   }
-  Object.assign(table, req.body || {});
+  const allowed = pickAllowed(req.body, ['tableNumber', 'name', 'capacity', 'zone', 'isActive']);
+  Object.assign(table, allowed);
   logActivity(req.user?.email || 'admin', 'UPDATE_TABLE', table.tableNumber);
+  db.save();
+  emitEvent('admin', 'reservation:updated', { tableId: table.id });
   res.json({ table });
 });
 
@@ -564,6 +678,7 @@ router.delete('/tables/:id', (req: AuthRequest, res) => {
   const store = db.get();
   store.tables = store.tables.filter((t) => t.id !== req.params.id);
   logActivity(req.user?.email || 'admin', 'DELETE_TABLE', String(req.params.id));
+  db.save();
   res.json({ ok: true });
 });
 
@@ -582,31 +697,39 @@ router.post('/inventory', (req: AuthRequest, res) => {
     id: genId('inv'),
     name: String(b.name).trim(),
     unit: String(b.unit || 'kg'),
-    quantity: Number(b.quantity || 0),
-    lowStockThreshold: Number(b.lowStockThreshold || 5),
+    quantity: Math.max(0, Number(b.quantity || 0)),
+    lowStockThreshold: Math.max(0, Number(b.lowStockThreshold || 5)),
     supplier: String(b.supplier || 'Local Supplier'),
     lastUpdated: new Date().toISOString(),
   };
   db.get().inventory.unshift(item);
   logActivity(req.user?.email || 'admin', 'CREATE_INVENTORY', item.name, `${item.quantity} ${item.unit}`);
+  db.save();
   res.status(201).json({ item });
 });
 
-router.patch('/inventory/:id', (req: AuthRequest, res) => {
-  const item = db.get().inventory.find((i) => i.id === req.params.id);
-  if (!item) {
-    res.status(404).json({ error: 'Inventory item not found' });
-    return;
-  }
-  const b = req.body || {};
-  if (b.delta !== undefined) {
-    item.quantity = Math.max(0, Math.round((item.quantity + Number(b.delta)) * 100) / 100);
-  }
-  if (b.quantity !== undefined) item.quantity = Math.max(0, Number(b.quantity));
-  if (b.lowStockThreshold !== undefined) item.lowStockThreshold = Number(b.lowStockThreshold);
-  item.lastUpdated = new Date().toISOString();
-  logActivity(req.user?.email || 'admin', 'ADJUST_STOCK', item.name, `Now ${item.quantity} ${item.unit}`);
-  res.json({ item });
+router.patch('/inventory/:id', async (req: AuthRequest, res) => {
+  const result = await withDbLock(() => {
+    const item = db.get().inventory.find((i) => i.id === req.params.id);
+    if (!item) {
+      return { status: 404, body: { error: 'Inventory item not found' } };
+    }
+    const b = req.body || {};
+    if (b.delta !== undefined) {
+      const next = Math.round((item.quantity + Number(b.delta)) * 100) / 100;
+      if (next < 0) {
+        return { status: 409, body: { error: `Insufficient stock for ${item.name} (available: ${item.quantity} ${item.unit})` } };
+      }
+      item.quantity = next;
+    }
+    if (b.quantity !== undefined) item.quantity = Math.max(0, Number(b.quantity));
+    if (b.lowStockThreshold !== undefined) item.lowStockThreshold = Math.max(0, Number(b.lowStockThreshold));
+    item.lastUpdated = new Date().toISOString();
+    logActivity(req.user?.email || 'admin', 'ADJUST_STOCK', item.name, `Now ${item.quantity} ${item.unit}`);
+    db.save();
+    return { status: 200, body: { item } };
+  });
+  res.status(result.status).json(result.body);
 });
 
 // Reviews Management
@@ -722,8 +845,13 @@ router.get('/content', (_req, res) => {
 
 router.put('/content', (req: AuthRequest, res) => {
   const store = db.get();
-  Object.assign(store.siteContent, req.body || {});
+  const allowed = pickAllowed(req.body, [
+    'heroLabel', 'heroHeading', 'heroSubheading', 'promoBanner', 'aboutStory', 'instagramUrl', 'twitterUrl',
+  ]);
+  Object.assign(store.siteContent, allowed);
   logActivity(req.user?.email || 'admin', 'UPDATE_CONTENT', 'Website Content');
+  db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'content' });
   res.json({ content: store.siteContent });
 });
 
@@ -737,10 +865,17 @@ router.get('/settings', (_req, res) => {
   res.json({ settings: db.get().settings });
 });
 
-router.put('/settings', (req, res) => {
+router.put('/settings', (req: AuthRequest, res) => {
   const store = db.get();
-  Object.assign(store.settings, req.body || {});
+  const allowed = pickAllowed(req.body, [
+    'cafeName', 'tagline', 'logoUrl', 'contactNumber', 'email', 'address', 'openingHours',
+    'deliveryCharge', 'freeDeliveryAbove', 'minOrderAmount', 'taxPercent',
+    'deliveryAvailable', 'pickupAvailable', 'codEnabled', 'razorpayEnabled',
+  ]);
+  Object.assign(store.settings, allowed);
+  logActivity(req.user?.email || 'admin', 'UPDATE_SETTINGS', store.settings.cafeName);
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'settings' });
   res.json({ settings: store.settings });
 });
 

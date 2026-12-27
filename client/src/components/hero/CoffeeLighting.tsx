@@ -11,18 +11,19 @@ export const CoffeeLighting: React.FC = () => {
     <>
       <ambientLight intensity={0.28} color="#f5e6d3" />
 
-      {/* Main Key Light */}
+      {/* Main Soft Diffused Key Light */}
       <spotLight
-        position={[3.8, 5.6, 4.2]}
-        intensity={85}
-        angle={0.44}
+        position={[3.8, 5.8, 4.4]}
+        intensity={78}
+        angle={0.52}
         penumbra={1}
         decay={2}
         color="#ffe8c9"
         castShadow
-        shadow-mapSize={[512, 512]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.03}
+        shadow-mapSize={[1024, 1024]}
+        shadow-radius={10}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.04}
       />
 
       {/* Warm Rim Light separating cup & handle from espresso backdrop */}

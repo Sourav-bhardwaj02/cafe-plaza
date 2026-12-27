@@ -8,8 +8,8 @@ import {
   Coffee,
   Plus,
   ShoppingBag,
-  Sparkles,
   Star,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -61,7 +61,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
       {
         id: 'front-cover',
         chapter: 'Est. Bandra West · Mumbai',
-        title: 'PLAZA CAFE',
+        title: 'FOOD PLAZA',
         subtitle: 'Artisanal Coffee & Kitchen',
         kind: 'cover',
         items: [],
@@ -323,7 +323,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
                     <h2 className="mt-7 font-serif text-5xl font-medium tracking-[0.14em] text-warmwhite sm:text-6xl">
                       PLAZA
                     </h2>
-                    <p className="mt-1 text-xs uppercase tracking-[0.45em] text-caramel">Cafe</p>
+                    <p className="mt-1 text-xs uppercase tracking-[0.45em] text-caramel">Plaza</p>
                     <div className="mx-auto my-6 h-[1px] w-28 bg-caramel/50" />
                     <p className="font-serif text-xl italic text-cream/85">
                       Good Food. Great Mood.
@@ -349,7 +349,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
                 </div>
               )}
 
-              {/* Page 1: Plaza Cafe Introduction */}
+              {/* Page 1: Food Plaza Introduction */}
               {sheet.kind === 'intro' && (
                 <div className="relative flex h-full flex-col justify-between bg-[#F3E8D7] p-7 sm:p-9">
                   <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-black/15 to-transparent" />
@@ -362,7 +362,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
                     </h3>
                     <div className="my-4 h-[1px] w-16 bg-[#bd8755]" />
                     <p className="text-sm leading-relaxed text-[#523e31]">
-                      Welcome to <strong>PLAZA CAFE</strong> — where small-batch single-origin
+                      Welcome to <strong>FOOD PLAZA</strong> — where small-batch single-origin
                       espresso meets 48-hour fermented sourdough and handcrafted European
                       patisserie.
                     </p>
@@ -406,7 +406,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
                       <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#9b6b3e]">
                         {sheet.chapter}
                       </span>
-                      <Sparkles className="h-3.5 w-3.5 text-[#9b6b3e]" />
+                      <UtensilsCrossed className="h-3.5 w-3.5 text-[#9b6b3e]" />
                     </div>
                     <h3 className="mt-0.5 font-serif text-2xl font-semibold text-[#27170F] sm:text-3xl">
                       {sheet.title}
@@ -495,7 +495,7 @@ export const RealFlipBookMenu: React.FC<RealFlipBookMenuProps> = ({
                   </div>
 
                   <div className="mt-3 flex items-center justify-between border-t border-[#27170F]/10 pt-2 text-[10px] text-[#6e5a4d]">
-                    <span>PLAZA CAFE</span>
+                    <span>FOOD PLAZA</span>
                     <span className="font-semibold text-[#27170F]">0{idx}</span>
                   </div>
                 </div>

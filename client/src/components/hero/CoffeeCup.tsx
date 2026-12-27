@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { createCupLabelTexture } from '../../lib/proceduralTextures';
+import { createCoffeeBeanTextures, createCupLabelTexture } from '../../lib/proceduralTextures';
 import { CoffeeSteam } from './CoffeeSteam';
 
 /** Ultra-realistic dark espresso coffee with golden tiger-stripe crema & micro-bubbles */
@@ -102,6 +102,18 @@ export const CoffeeCup: React.FC<{
   const espressoTex = useMemo(() => createRealEspressoTexture(), []);
   const labelTex = useMemo(() => createCupLabelTexture(), []);
   const glazeMap = useMemo(() => createCeramicImperfectionMap(), []);
+  const beanTex = useMemo(() => createCoffeeBeanTextures(), []);
+
+  // Brushed satin-brass espresso spoon resting naturally on saucer
+  const spoonHandleGeo = useMemo(() => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.78, 0.06, 0.92),
+      new THREE.Vector3(-0.35, 0.03, 1.15),
+      new THREE.Vector3(0.28, 0.03, 1.18),
+      new THREE.Vector3(0.68, 0.055, 1.05),
+    ]);
+    return new THREE.TubeGeometry(curve, 32, 0.022, 12, false);
+  }, []);
 
   // Physically accurate specialty latte cup silhouette with recessed foot ring,
   // gently curving stoneware walls, rounded beveled rim & thick inner wall.
@@ -222,7 +234,7 @@ export const CoffeeCup: React.FC<{
         />
       </mesh>
 
-      {/* Subtle Plaza Cafe Ceramic Wrap */}
+      {/* Subtle Food Plaza Ceramic Wrap */}
       <mesh position={[0, 0.72, 0]}>
         <cylinderGeometry args={[0.935, 0.855, 0.34, 96, 1, true]} />
         <meshPhysicalMaterial
@@ -282,6 +294,41 @@ export const CoffeeCup: React.FC<{
           <meshPhysicalMaterial color="#7d441b" roughness={0.08} clearcoat={1} />
         </mesh>
       </group>
+
+      {/* Brushed Satin-Brass Espresso Spoon resting on saucer */}
+      <group>
+        <mesh geometry={spoonHandleGeo} castShadow receiveShadow>
+          <meshStandardMaterial color="#cfa062" metalness={0.94} roughness={0.22} />
+        </mesh>
+        <mesh position={[-0.84, 0.065, 0.88]} rotation={[0.15, -0.5, 0]} scale={[0.14, 0.025, 0.09]} castShadow>
+          <sphereGeometry args={[1, 20, 16]} />
+          <meshStandardMaterial color="#cfa062" metalness={0.94} roughness={0.2} />
+        </mesh>
+      </group>
+
+      {/* 3 Realistic Roasted Coffee Beans grounded on saucer */}
+      {[
+        { pos: [1.18, 0.045, 0.62] as [number, number, number], rot: [0.1, 0.8, 0.2] as [number, number, number], s: 0.085 },
+        { pos: [1.02, 0.042, 0.82] as [number, number, number], rot: [-0.2, 1.9, 0.1] as [number, number, number], s: 0.078 },
+        { pos: [-1.14, 0.048, -0.45] as [number, number, number], rot: [0.2, -0.6, 0.15] as [number, number, number], s: 0.082 },
+      ].map((b, i) => (
+        <mesh
+          key={i}
+          position={b.pos}
+          rotation={b.rot}
+          scale={[b.s * 1.35, b.s * 0.72, b.s * 0.96]}
+          castShadow
+        >
+          <sphereGeometry args={[1, 20, 20]} />
+          <meshPhysicalMaterial
+            map={beanTex.map}
+            bumpMap={beanTex.bumpMap}
+            bumpScale={0.05}
+            roughness={0.34}
+            clearcoat={0.42}
+          />
+        </mesh>
+      ))}
 
       {/* Organic GLSL Shader Steam Wisps */}
       <CoffeeSteam isMobile={isMobile} />

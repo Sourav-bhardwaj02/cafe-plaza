@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Bike, MapPin, Navigation, Phone, Search } from 'lucide-react';
 import { api } from '../lib/api';
+import { subscribeOrderEvents } from '../lib/realtime';
+import { useAuthStore } from '../store/useAuthStore';
 import { formatDateTime, formatINR, getStatusLabel } from '../lib/format';
 import type { Order } from '../types';
 import { OrderTimeline } from '../components/OrderTimeline';
@@ -21,7 +23,8 @@ interface TrackResponse {
 export const TrackOrderPage: React.FC = () => {
   const { orderNumber } = useParams();
   const navigate = useNavigate();
-  const [query, setQuery] = useState(orderNumber || 'PLZ-2026-1002');
+  const user = useAuthStore((s) => s.user);
+  const [query, setQuery] = useState(orderNumber || '');
   const [data, setData] = useState<TrackResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -42,12 +45,38 @@ export const TrackOrderPage: React.FC = () => {
   };
 
   useEffect(() => {
-    const target = orderNumber || 'PLZ-2026-1002';
-    setQuery(target);
-    loadOrder(target);
-    const id = setInterval(() => loadOrder(target), 12000);
-    return () => clearInterval(id);
-  }, [orderNumber]);
+    if (orderNumber) {
+      setQuery(orderNumber);
+      loadOrder(orderNumber);
+      return;
+    }
+    if (user) {
+      api<{ orders: Order[] }>('/api/orders/my')
+        .then((res) => {
+          const latest = res.orders?.[0];
+          if (latest) {
+            setQuery(latest.orderNumber);
+            loadOrder(latest.orderNumber);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [orderNumber, user]);
+
+  // Real-time SSE updates for active tracked order (+ slow 30s safety fallback poll)
+  const activeOrderId = data?.order?.id;
+  const activeOrderNumber = data?.order?.orderNumber;
+  useEffect(() => {
+    if (!activeOrderId || !activeOrderNumber) return;
+    const unsub = subscribeOrderEvents(activeOrderId, () => {
+      loadOrder(activeOrderNumber);
+    });
+    const fallbackId = setInterval(() => loadOrder(activeOrderNumber), 30000);
+    return () => {
+      unsub();
+      clearInterval(fallbackId);
+    };
+  }, [activeOrderId, activeOrderNumber]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

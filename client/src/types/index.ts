@@ -110,6 +110,10 @@ export interface CartItem {
   isVeg: boolean;
   quantity: number;
   unitPrice: number;
+  previousUnitPrice?: number | null;
+  priceChanged?: boolean;
+  unavailable?: boolean;
+  unavailableReason?: string | null;
   lineTotal: number;
   selectedVariant: string | null;
   selectedAddons: string[];

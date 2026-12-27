@@ -13,18 +13,20 @@ import {
   Leaf,
   MapPin,
   Search,
+  Armchair,
   Smartphone,
-  Sparkles,
   Star,
   Store,
   Truck,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { subscribeCatalogUpdates, useSiteStore } from '../lib/realtime';
 import type { Category, Coupon, Product, Review } from '../types';
 import { Hero3D } from '../components/Hero3D';
 import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
 import { getInitials } from '../lib/format';
+import { BlurReveal, MarqueeStrip, ShinyText, SpotlightCard } from '../components/ui/MotionEffects';
 
 export const HomePage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -34,6 +36,8 @@ export const HomePage: React.FC = () => {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [mobileSearch, setMobileSearch] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const settings = useSiteStore((s) => s.settings);
   const navigate = useNavigate();
 
   const sigRef = useRef<HTMLElement>(null);
@@ -43,7 +47,8 @@ export const HomePage: React.FC = () => {
   });
   const sigImageY = useTransform(sigScroll, [0, 1], ['-8%', '8%']);
 
-  useEffect(() => {
+  const fetchHomeData = () => {
+    setLoadError(null);
     Promise.all([
       api<{ categories: Category[] }>('/api/menu/categories'),
       api<{ products: Product[] }>('/api/menu/products?bestSeller=true'),
@@ -56,7 +61,16 @@ export const HomePage: React.FC = () => {
         setCoupons(cpnRes.coupons);
         setReviews(revRes.reviews);
       })
-      .catch(() => {});
+      .catch((err) => {
+        setLoadError(err instanceof Error ? err.message : 'Could not load cafe catalog.');
+      });
+  };
+
+  useEffect(() => {
+    fetchHomeData();
+    return subscribeCatalogUpdates(() => {
+      fetchHomeData();
+    });
   }, []);
 
   const handleCopy = (code: string) => {
@@ -87,14 +101,14 @@ export const HomePage: React.FC = () => {
       desc: 'Customise every shot, drizzle, and topping in seconds with secure Razorpay checkout.',
     },
     {
-      icon: Sparkles,
+      icon: Armchair,
       title: 'Great Ambience',
       desc: 'Fluted espresso wood, warm pendant glow, and calm editorial acoustics for slow rituals.',
     },
   ];
 
   return (
-    <div className="bg-coffee text-cream">
+    <div className="relative bg-coffee text-cream">
       {/* ==================== MOBILE-FIRST QUICK HUB (< md) ==================== */}
       <section className="px-4 pb-6 pt-20 md:hidden">
         <div className="flex items-center gap-1.5 text-[11px] text-caramel">
@@ -161,9 +175,12 @@ export const HomePage: React.FC = () => {
         <div className="pointer-events-none absolute -left-32 top-1/4 h-96 w-96 rounded-full bg-caramel/10 blur-[120px]" />
         <div className="pointer-events-none absolute -right-24 bottom-10 h-96 w-96 rounded-full bg-espresso/90 blur-[110px]" />
 
-        {/* 3D Interactive Canvas Layer */}
-        <div className="absolute inset-0 z-0 lg:left-[26%]">
-          <Hero3D />
+        {/* 3D Interactive Canvas Layer — calm, authentic editorial framing */}
+        <div className="pointer-events-none absolute inset-0 z-0 lg:left-[28%]">
+          <div className="absolute left-1/2 top-1/2 h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-caramel/10 blur-[130px]" />
+          <div className="pointer-events-auto h-full w-full">
+            <Hero3D />
+          </div>
         </div>
 
         {/* Contrast gradient on left for crisp editorial typography */}
@@ -173,34 +190,34 @@ export const HomePage: React.FC = () => {
         <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <motion.p
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7 }}
-              className="inline-flex items-center gap-2 rounded-full border border-caramel/35 bg-espresso/70 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.28em] text-caramel backdrop-blur"
+              transition={{ duration: 0.65 }}
+              className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.26em] text-caramel"
             >
-              <Coffee className="h-3.5 w-3.5" />
-              Your Daily Dose of Happiness
+              <span className="h-px w-8 bg-caramel/70" />
+              Roastery & Kitchen · Bandra West
             </motion.p>
 
             <motion.h1
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, delay: 0.1 }}
-              className="mt-6 font-serif text-5xl font-medium leading-[1.02] tracking-tight text-warmwhite sm:text-7xl lg:text-[5.5rem]"
+              transition={{ duration: 0.75, delay: 0.08 }}
+              className="mt-5 font-serif text-5xl font-normal leading-[1.04] tracking-tight text-warmwhite sm:text-7xl lg:text-[5.25rem]"
             >
-              GOOD FOOD.
+              Slow coffee.
               <br />
-              <span className="italic text-caramel">GREAT MOOD.</span>
+              <span className="italic text-caramel">Honest kitchen.</span>
             </motion.h1>
 
             <motion.p
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.22 }}
-              className="mt-6 max-w-lg text-base leading-relaxed text-cream/80 sm:text-lg"
+              transition={{ duration: 0.7, delay: 0.18 }}
+              className="mt-6 max-w-md text-sm leading-relaxed text-cream/75 sm:text-base"
             >
-              Freshly prepared, beautifully served. Experience your favourite flavours at Plaza
-              Cafe.
+              Small-batch Chikmagalur espresso, 48-hour fermented sourdough pizza, and warm
+              patisserie — made to order at Food Plaza.
             </motion.p>
 
             <motion.div
@@ -255,6 +272,53 @@ export const HomePage: React.FC = () => {
         </motion.button>
       </section>
 
+      {/* ==================== AUTHENTIC HOSPITALITY INFO STRIP (High Contrast) ==================== */}
+      <div className="info-strip relative z-20">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 text-xs sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-medium">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="info-strip-icon h-4 w-4 shrink-0" />
+              {settings?.address || '14 Linking Road, Bandra West, Mumbai'}
+            </span>
+            <span className="info-strip-divider hidden h-3.5 w-px sm:inline-block" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="info-strip-icon h-4 w-4 shrink-0" />
+              {settings?.openingHours ? `Open · ${settings.openingHours}` : 'Open Daily · 7:30 AM – 11:30 PM'}
+            </span>
+          </div>
+          <div className="flex w-full items-center gap-2.5 sm:w-auto sm:gap-3">
+            <Link
+              to="/bookings"
+              className="info-strip-btn-primary inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 font-semibold sm:flex-none sm:px-4"
+            >
+              <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+              Reserve a Table
+            </Link>
+            <Link
+              to="/menu"
+              className="info-strip-btn-secondary inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 font-semibold sm:flex-none sm:px-4"
+            >
+              Order Online
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {loadError && (
+        <div className="mx-auto mt-6 max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={fetchHomeData}
+              className="rounded-full bg-rose-500/20 px-3 py-1 font-semibold text-white hover:bg-rose-500/35"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ==================== C. FEATURED CATEGORIES ==================== */}
       <section id="categories" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-24 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
@@ -290,10 +354,10 @@ export const HomePage: React.FC = () => {
                 className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-coffee via-coffee/35 to-transparent transition-opacity group-hover:from-coffee/95" />
-              <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5">
-                <h3 className="font-serif text-xl text-warmwhite transition-colors group-hover:text-caramel sm:text-2xl">
-                  {cat.name}
-                </h3>
+            <div className="absolute bottom-0 left-0 right-0 p-3.5 sm:p-5">
+              <h3 className="font-serif text-lg leading-tight text-warmwhite transition-colors group-hover:text-caramel sm:text-2xl">
+                {cat.name}
+              </h3>
                 <p className="mt-1 hidden text-xs text-cream/70 sm:line-clamp-1">
                   {cat.description}
                 </p>
@@ -304,7 +368,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* ==================== D. BEST SELLERS ==================== */}
-      <section className="border-y border-cream/5 bg-coffee py-14 md:py-24">
+      <section className="section-contrast py-14 md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
             <div>
@@ -333,7 +397,7 @@ export const HomePage: React.FC = () => {
         <motion.img
           style={{ y: sigImageY }}
           src="/images/signature-spread.jpg"
-          alt="Plaza Cafe Signature Table Spread"
+          alt="Food Plaza Signature Table Spread"
           className="absolute inset-0 h-[120%] w-full object-cover opacity-70"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-coffee via-coffee/55 to-coffee/65" />
@@ -383,39 +447,34 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* ==================== F. WHY CHOOSE PLAZA CAFE ==================== */}
+      {/* ==================== F. WHY CHOOSE FOOD PLAZA ==================== */}
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-24 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.28em] text-caramel">
             Our Standard
           </p>
           <h2 className="mt-2 font-serif text-4xl text-warmwhite sm:text-5xl">
-            Why Choose Plaza Cafe
+            Why Choose Food Plaza
           </h2>
         </div>
 
         <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
           {pillars.map((p, idx) => (
-            <motion.div
-              key={p.title}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: idx * 0.06 }}
-              className="card-surface p-6 text-center transition hover:border-caramel/40"
-            >
-              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-caramel/30 bg-espresso text-caramel">
-                <p.icon className="h-5 w-5" />
-              </span>
-              <h3 className="mt-4 font-serif text-xl text-warmwhite">{p.title}</h3>
-              <p className="mt-2 text-xs leading-relaxed text-mutedgrey">{p.desc}</p>
-            </motion.div>
+            <BlurReveal key={p.title} delay={idx * 0.05}>
+              <SpotlightCard className="card-surface h-full p-6 text-center transition hover:border-caramel/45">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-caramel/30 bg-espresso text-caramel">
+                  <p.icon className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 font-serif text-xl text-warmwhite">{p.title}</h3>
+                <p className="mt-2 text-xs leading-relaxed text-mutedgrey">{p.desc}</p>
+              </SpotlightCard>
+            </BlurReveal>
           ))}
         </div>
       </section>
 
       {/* ==================== G. SPECIAL OFFERS ==================== */}
-      <section className="border-y border-cream/5 bg-coffee py-14 md:py-24">
+      <section className="section-contrast py-14 md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
             <div>
@@ -427,7 +486,7 @@ export const HomePage: React.FC = () => {
               </h2>
             </div>
             <span className="inline-flex items-center gap-1.5 text-xs text-mutedgrey">
-              <Clock className="h-4 w-4 text-caramel" /> Managed live from Plaza Cafe
+              <Clock className="h-4 w-4 text-caramel" /> Managed live from Food Plaza
             </span>
           </div>
 
@@ -469,7 +528,7 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* ==================== H. ABOUT PLAZA CAFE ==================== */}
+      {/* ==================== H. ABOUT FOOD PLAZA ==================== */}
       <section id="about" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-24 lg:px-8">
         <div className="grid items-center gap-12 lg:grid-cols-12">
           <motion.div
@@ -480,13 +539,13 @@ export const HomePage: React.FC = () => {
           >
             <img
               src="/images/cafe-interior.jpg"
-              alt="Plaza Cafe Interior Architecture"
+              alt="Food Plaza Interior Architecture"
               loading="lazy"
               className="aspect-[16/11] w-full object-cover"
             />
-            <div className="absolute bottom-5 left-5 rounded-2xl border border-caramel/30 bg-coffee/85 px-5 py-3 backdrop-blur">
-              <p className="font-serif text-xl text-warmwhite">Est. Bandra West</p>
-              <p className="text-[11px] uppercase tracking-widest text-caramel">
+            <div className="absolute bottom-3 left-3 rounded-xl border border-caramel/30 bg-coffee/85 px-3.5 py-2 backdrop-blur sm:bottom-5 sm:left-5 sm:rounded-2xl sm:px-5 sm:py-3">
+              <p className="font-serif text-base text-warmwhite sm:text-xl">Est. Bandra West</p>
+              <p className="text-[10px] uppercase tracking-widest text-caramel sm:text-[11px]">
                 Coffee Roastery & Kitchen
               </p>
             </div>
@@ -506,7 +565,7 @@ export const HomePage: React.FC = () => {
             </h2>
             <p className="mt-5 text-sm leading-relaxed text-mutedgrey sm:text-base">
               Born from a love for Japanese minimalist coffee bars and warm European bistros,
-              PLAZA CAFE brings together precision roasting, honest ingredients, and serene design.
+              FOOD PLAZA brings together precision roasting, honest ingredients, and serene design.
               Every bean is roasted in small batches, every sourdough loaf is naturally leavened for
               48 hours, and every cup leaves our bar with care.
             </p>
@@ -516,11 +575,12 @@ export const HomePage: React.FC = () => {
               compromises.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
-              <Link to="/menu" className="btn-primary">
-                Explore Our Menu
+              <Link to="/bookings" className="btn-primary">
+                <CalendarDays className="h-4 w-4" />
+                Reserve a Table
               </Link>
-              <Link to="/track" className="btn-outline">
-                Track Your Order
+              <Link to="/menu" className="btn-outline">
+                Explore Our Menu
               </Link>
             </div>
           </motion.div>

@@ -1,4 +1,4 @@
-# PLAZA CAFE — REST API Documentation
+# FOOD PLAZA — REST API Documentation
 
 Base URL: `http://localhost:5000/api`
 

@@ -87,7 +87,7 @@ export const AuthPage: React.FC = () => {
             {mode === 'login'
               ? 'Welcome Back'
               : mode === 'register'
-                ? 'Join Plaza Cafe'
+                ? 'Join Food Plaza'
                 : mode === 'otp'
                   ? 'Phone OTP Login'
                   : 'Reset Password'}

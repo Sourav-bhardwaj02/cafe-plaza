@@ -10,7 +10,9 @@ import {
 } from './data/customizationsSeed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const STORE_PATH = path.resolve(__dirname, '../data/plaza-store.json');
+const STORE_PATH = process.env.PLAZA_STORE_PATH
+  ? path.resolve(process.env.PLAZA_STORE_PATH)
+  : path.resolve(__dirname, '../data/plaza-store.json');
 
 export interface DiningTableRecord {
   id: string;
@@ -94,12 +96,18 @@ const defaultInventory: InventoryItemRecord[] = [
 const defaultSiteContent: SiteContentRecord = {
   heroLabel: 'YOUR DAILY DOSE OF HAPPINESS',
   heroHeading: 'GOOD FOOD. GREAT MOOD.',
-  heroSubheading: 'Freshly prepared, beautifully served. Experience your favourite flavours at Plaza Cafe.',
+  heroSubheading: 'Freshly prepared, beautifully served. Experience your favourite flavours at Food Plaza.',
   promoBanner: 'Use code PLAZA20 for 20% off your first online order!',
-  aboutStory: 'Born from a love for Japanese minimalist coffee bars and warm European bistros, PLAZA CAFE brings together precision roasting, honest ingredients, and serene design.',
+  aboutStory: 'Born from a love for Japanese minimalist coffee bars and warm European bistros, FOOD PLAZA brings together precision roasting, honest ingredients, and serene design.',
   instagramUrl: 'https://instagram.com',
   twitterUrl: 'https://twitter.com',
 };
+
+export interface IdempotencyRecord {
+  key: string;
+  orderId: string;
+  createdAt: string;
+}
 
 export type StoreData = ReturnType<typeof createSeedData> & {
   customizationGroups: CustomizationGroupRecord[];
@@ -108,9 +116,22 @@ export type StoreData = ReturnType<typeof createSeedData> & {
   inventory: InventoryItemRecord[];
   activityLogs: ActivityLogRecord[];
   siteContent: SiteContentRecord;
+  idempotencyKeys: IdempotencyRecord[];
 };
 
 export type { CustomizationGroupRecord, SelectedCustomizationRecord };
+
+let lockChain: Promise<unknown> = Promise.resolve();
+
+/**
+ * Serializes critical async/sync mutations (e.g., reservation conflict check, order creation,
+ * stock adjustments) so concurrent requests cannot race or double-book.
+ */
+export function withDbLock<T>(fn: () => T | Promise<T>): Promise<T> {
+  const run = lockChain.then(() => fn(), () => fn());
+  lockChain = run.catch(() => {});
+  return run;
+}
 
 class PlazaStore {
   private data: StoreData;
@@ -119,8 +140,11 @@ class PlazaStore {
     this.data = this.load();
   }
 
-  private hydrate(raw: ReturnType<typeof createSeedData> & { customizationGroups?: CustomizationGroupRecord[]; tables?: DiningTableRecord[]; reservations?: ReservationRecord[] }): StoreData {
+  private hydrate(raw: ReturnType<typeof createSeedData> & { customizationGroups?: CustomizationGroupRecord[]; tables?: DiningTableRecord[]; reservations?: ReservationRecord[]; idempotencyKeys?: IdempotencyRecord[] }): StoreData {
     const store = raw as StoreData;
+    if (!Array.isArray(store.idempotencyKeys)) {
+      store.idempotencyKeys = [];
+    }
     if (!Array.isArray(store.customizationGroups) || store.customizationGroups.length === 0) {
       store.customizationGroups = structuredClone(defaultCustomizationGroups);
     }
@@ -139,7 +163,7 @@ class PlazaStore {
           id: 'log_init_1',
           adminEmail: 'system@plazacafe.in',
           action: 'SYSTEM_BOOT',
-          target: 'Plaza Cafe Admin',
+          target: 'Food Plaza Admin',
           details: 'Admin management system initialized',
           createdAt: new Date().toISOString(),
         },
@@ -185,14 +209,28 @@ class PlazaStore {
   }
 
   private persist(data: StoreData = this.data) {
+    const dir = path.dirname(STORE_PATH);
+    const tmpPath = `${STORE_PATH}.tmp.${process.pid}.${Date.now()}`;
     try {
-      const dir = path.dirname(STORE_PATH);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
-      fs.writeFileSync(STORE_PATH, JSON.stringify(data, null, 2), 'utf-8');
+      const serialized = JSON.stringify(data, null, 2);
+      const fd = fs.openSync(tmpPath, 'w');
+      try {
+        fs.writeFileSync(fd, serialized, 'utf-8');
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      fs.renameSync(tmpPath, STORE_PATH);
     } catch (err) {
-      console.error('[DB] Failed to persist store:', err);
+      try {
+        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+      } catch {
+        // ignore cleanup error
+      }
+      console.error('[DB] Failed to persist store atomically:', err);
     }
   }
 
@@ -239,4 +277,87 @@ export const logActivity = (
     store.activityLogs = store.activityLogs.slice(0, 200);
   }
   db.save();
+};
+
+export const cartLineSignature = (item: {
+  productId: string;
+  selectedVariant?: string | null;
+  selectedAddons?: string[];
+  selectedCustomizations?: Array<{ groupId: string; optionId: string }>;
+  extraCheese?: boolean;
+  spiceLevel?: string | null;
+  specialInstructions?: string;
+}) => {
+  const addonsKey = [...(item.selectedAddons || [])].sort().join('|');
+  const custKey = (item.selectedCustomizations || [])
+    .map((c) => `${c.groupId}:${c.optionId}`)
+    .sort()
+    .join('|');
+  return [
+    item.productId,
+    item.selectedVariant || '',
+    addonsKey,
+    custKey,
+    item.extraCheese ? '1' : '0',
+    item.spiceLevel || '',
+    String(item.specialInstructions || '').trim(),
+  ].join('::');
+};
+
+/**
+ * Merges a guest session cart (`sess:<sessionId>`) into an authenticated user cart
+ * (`user:<userId>`), deduplicating identical customized lines and skipping unavailable products.
+ */
+export const mergeGuestCartIntoUser = (sessionId: string | undefined, userId: string): number => {
+  const cleanSid = String(sessionId || '').trim();
+  if (!cleanSid || cleanSid === 'anonymous') return 0;
+
+  const store = db.get();
+  const guestKey = `sess:${cleanSid}`;
+  const userKey = `user:${userId}`;
+  const guestCart = store.carts.find((c) => c.ownerKey === guestKey);
+  if (!guestCart || guestCart.items.length === 0) return 0;
+
+  let userCart = store.carts.find((c) => c.ownerKey === userKey);
+  if (!userCart) {
+    userCart = {
+      id: genId('cart'),
+      ownerKey: userKey,
+      couponCode: guestCart.couponCode || null,
+      items: [],
+      updatedAt: new Date().toISOString(),
+    };
+    store.carts.push(userCart);
+  }
+
+  let mergedCount = 0;
+  for (const gItem of guestCart.items) {
+    const product = store.products.find(
+      (p) => p.id === gItem.productId && !(p as { archivedAt?: string | null }).archivedAt,
+    );
+    if (!product || !product.isAvailable) continue;
+
+    const gSig = cartLineSignature(gItem as Parameters<typeof cartLineSignature>[0]);
+    const match = userCart.items.find(
+      (uItem) => cartLineSignature(uItem as Parameters<typeof cartLineSignature>[0]) === gSig,
+    );
+    if (match) {
+      match.quantity = Math.min(50, match.quantity + Math.max(1, gItem.quantity));
+    } else {
+      userCart.items.push({ ...gItem, id: genId('ci') });
+    }
+    mergedCount += 1;
+  }
+
+  if (!userCart.couponCode && guestCart.couponCode) {
+    userCart.couponCode = guestCart.couponCode;
+  }
+  userCart.updatedAt = new Date().toISOString();
+
+  // Clear guest cart after merging so re-login won't double-merge
+  guestCart.items = [];
+  guestCart.couponCode = null;
+  guestCart.updatedAt = new Date().toISOString();
+  db.save();
+  return mergedCount;
 };

@@ -2,7 +2,8 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { z } from 'zod';
-import { db, genId } from '../db.js';
+import { db, genId, mergeGuestCartIntoUser } from '../db.js';
+import { config } from '../config.js';
 import { requireAuth, signToken, type AuthRequest } from '../middleware/auth.js';
 
 const router = Router();
@@ -50,8 +51,9 @@ router.post('/register', async (req, res) => {
   store.users.push(user);
   db.save();
 
+  const mergedCartItems = mergeGuestCartIntoUser(String(req.headers['x-cart-session'] || ''), user.id);
   const token = signToken({ userId: user.id, email: user.email, role: user.role });
-  res.status(201).json({ token, user: sanitizeUser(user) });
+  res.status(201).json({ token, user: sanitizeUser(user), mergedCartItems });
 });
 
 const loginSchema = z.object({
@@ -85,8 +87,9 @@ router.post('/login', async (req, res) => {
     return;
   }
 
+  const mergedCartItems = mergeGuestCartIntoUser(String(req.headers['x-cart-session'] || ''), user.id);
   const token = signToken({ userId: user.id, email: user.email, role: user.role });
-  res.json({ token, user: sanitizeUser(user) });
+  res.json({ token, user: sanitizeUser(user), mergedCartItems });
 });
 
 // Demo OTP login request (clearly sandboxed when no SMS provider is configured)
@@ -107,9 +110,11 @@ router.post('/otp/send', (req, res) => {
   db.save();
   res.json({
     sent: true,
-    isDemo: true,
-    demoCode: code,
-    message: 'SMS provider not configured — use sandbox OTP 123456 to continue.',
+    isDemo: !config.isProduction,
+    ...(config.isProduction ? {} : { demoCode: code }),
+    message: config.isProduction
+      ? 'OTP sent to your registered mobile number.'
+      : 'SMS provider not configured — use sandbox OTP 123456 to continue.',
   });
 });
 
@@ -142,8 +147,9 @@ router.post('/otp/verify', async (req, res) => {
     store.users.push(user);
   }
   db.save();
+  const mergedCartItems = mergeGuestCartIntoUser(String(req.headers['x-cart-session'] || ''), user.id);
   const token = signToken({ userId: user.id, email: user.email, role: user.role });
-  res.json({ token, user: sanitizeUser(user) });
+  res.json({ token, user: sanitizeUser(user), mergedCartItems });
 });
 
 router.post('/forgot-password', (req, res) => {
@@ -159,8 +165,10 @@ router.post('/forgot-password', (req, res) => {
     });
     db.save();
     res.json({
-      message: 'Password reset link generated (SMTP not configured — demo token returned).',
-      demoResetToken: token,
+      message: config.isProduction
+        ? 'If that email exists, a reset link has been sent.'
+        : 'Password reset link generated (SMTP not configured — demo token returned).',
+      ...(config.isProduction ? {} : { demoResetToken: token }),
     });
     return;
   }

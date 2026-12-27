@@ -117,12 +117,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
           {product.description}
         </p>
 
-        <div className="mt-5 flex items-center justify-between border-t border-cream/10 pt-4">
-          <div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-cream/10 pt-4">
+          <div className="min-w-0">
             <p className="text-[10px] uppercase tracking-wider text-mutedgrey">Starting at</p>
-            <p className="text-lg font-semibold text-warmwhite">{formatINR(product.price)}</p>
+            <p className="text-base font-semibold text-warmwhite sm:text-lg">{formatINR(product.price)}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {product.customizationEnabled &&
               product.customizationGroups &&
               product.customizationGroups.length > 0 && (
@@ -133,9 +133,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
                     e.stopPropagation();
                     onSelect(product);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full border border-cream/20 bg-transparent px-3 py-2 text-xs font-medium text-cream/85 transition hover:border-caramel hover:text-caramel disabled:opacity-40"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-cream/20 bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-cream/85 transition hover:border-caramel hover:text-caramel disabled:opacity-40 sm:px-3 sm:py-2 sm:text-xs"
                 >
-                  <SlidersHorizontal className="h-3 w-3" />
+                  <SlidersHorizontal className="h-3 w-3 shrink-0" />
                   Custom
                 </button>
               )}
@@ -143,9 +143,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
               type="button"
               disabled={!product.isAvailable}
               onClick={handleQuickAdd}
-              className="inline-flex items-center gap-1.5 rounded-full bg-espresso px-4 py-2 text-xs font-semibold text-cream ring-1 ring-caramel/40 transition-all duration-300 hover:bg-caramel hover:text-coffee disabled:opacity-40"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-espresso px-3 py-1.5 text-[11px] font-semibold text-cream ring-1 ring-caramel/40 transition-all duration-300 hover:bg-caramel hover:text-coffee disabled:opacity-40 sm:gap-1.5 sm:px-4 sm:py-2 sm:text-xs"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5 shrink-0" />
               Add
             </button>
           </div>

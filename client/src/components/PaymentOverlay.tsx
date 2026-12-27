@@ -78,7 +78,7 @@ export const PaymentOverlay: React.FC<{ state: PaymentAnimState }> = ({ state })
   const copy: Record<Exclude<PaymentAnimState, 'IDLE'>, { title: string; subtitle: string }> = {
     INITIATING: {
       title: 'Initiating Secure Payment',
-      subtitle: 'Creating encrypted Razorpay order on Plaza Cafe servers...',
+      subtitle: 'Creating encrypted Razorpay order on Food Plaza servers...',
     },
     PROCESSING: {
       title: 'Processing Payment',

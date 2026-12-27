@@ -1,15 +1,35 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
+import { ArrowRight, Check, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useCartStore } from '../store/useCartStore';
 import { formatINR } from '../lib/format';
 
 export const CartDrawer: React.FC = () => {
-  const { items, totals, isOpen, setOpen, updateQty, removeItem, applyCoupon } = useCartStore();
+  const {
+    items,
+    totals,
+    hasPriceChanges,
+    hasUnavailableItems,
+    acknowledgePrices,
+    isOpen,
+    setOpen,
+    updateQty,
+    removeItem,
+    applyCoupon,
+    lastAddedLabel,
+    lastAddedAt,
+    clearToast,
+  } = useCartStore();
   const [couponInput, setCouponInput] = useState('');
   const [couponMsg, setCouponMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!lastAddedLabel) return;
+    const t = setTimeout(() => clearToast(), 2600);
+    return () => clearTimeout(t);
+  }, [lastAddedAt, lastAddedLabel, clearToast]);
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,8 +44,33 @@ export const CartDrawer: React.FC = () => {
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
+    <>
+      <AnimatePresence>
+        {lastAddedLabel && !isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="fixed bottom-24 left-1/2 z-[75] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2.5 rounded-full border border-caramel/40 bg-espresso px-3.5 py-2 text-xs text-warmwhite shadow-2xl md:bottom-6 md:gap-3 md:px-4 md:py-2.5"
+          >
+            <Check className="h-4 w-4 shrink-0 text-emerald-400" />
+            <span className="min-w-0 truncate">{lastAddedLabel}</span>
+            <button
+              type="button"
+              onClick={() => {
+                clearToast();
+                setOpen(true);
+              }}
+              className="shrink-0 whitespace-nowrap rounded-full bg-caramel px-3 py-1 text-[10px] font-bold text-coffee"
+            >
+              View Cart
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isOpen && (
         <div className="fixed inset-0 z-[80] flex justify-end">
           <motion.div
             initial={{ opacity: 0 }}
@@ -90,10 +135,30 @@ export const CartDrawer: React.FC = () => {
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {(hasPriceChanges || hasUnavailableItems) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
+                      <span>
+                        {hasUnavailableItems
+                          ? 'Some items are sold out and excluded from totals.'
+                          : 'Menu prices changed since you added these items.'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => acknowledgePrices()}
+                        className="shrink-0 rounded-full bg-amber-400 px-3 py-1 text-[10px] font-bold text-coffee"
+                      >
+                        Review & Update
+                      </button>
+                    </div>
+                  )}
                   {items.map((item) => (
                     <div
                       key={item.id}
-                      className="flex gap-3.5 rounded-2xl border border-cream/10 bg-espresso/50 p-3"
+                      className={`flex gap-3.5 rounded-2xl border p-3 ${
+                        item.unavailable
+                          ? 'border-rose-500/35 bg-rose-950/20 opacity-75'
+                          : 'border-cream/10 bg-espresso/50'
+                      }`}
                     >
                       <img
                         src={item.productImage}
@@ -132,6 +197,16 @@ export const CartDrawer: React.FC = () => {
                         {item.specialInstructions && (
                           <p className="mt-0.5 text-[11px] italic text-caramel/90">
                             “{item.specialInstructions}”
+                          </p>
+                        )}
+                        {item.unavailable && (
+                          <p className="mt-1 text-[10px] font-semibold text-rose-400">
+                            {item.unavailableReason || 'Currently sold out'}
+                          </p>
+                        )}
+                        {item.priceChanged && item.previousUnitPrice != null && (
+                          <p className="mt-1 text-[10px] text-amber-300">
+                            Price updated: {formatINR(item.previousUnitPrice)} → {formatINR(item.unitPrice)}
                           </p>
                         )}
 
@@ -210,11 +285,9 @@ export const CartDrawer: React.FC = () => {
                     <span>GST & Taxes</span>
                     <span className="text-cream">{formatINR(totals.tax)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>Delivery Charge</span>
-                    <span className="text-cream">
-                      {totals.deliveryCharge === 0 ? 'FREE' : formatINR(totals.deliveryCharge)}
-                    </span>
+                  <div className="flex justify-between text-[11px] text-mutedgrey/80">
+                    <span>Delivery Fee</span>
+                    <span>Selected at checkout</span>
                   </div>
                   <div className="mt-2 flex justify-between border-t border-cream/10 pt-2.5 text-base font-semibold text-warmwhite">
                     <span>Total Payable</span>
@@ -239,5 +312,6 @@ export const CartDrawer: React.FC = () => {
         </div>
       )}
     </AnimatePresence>
+    </>
   );
 };

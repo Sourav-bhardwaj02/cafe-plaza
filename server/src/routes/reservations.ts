@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { db, genId } from '../db.js';
+import { db, genId, withDbLock } from '../db.js';
 import { optionalAuth, requireAuth, type AuthRequest } from '../middleware/auth.js';
+import { emitEvent } from '../utils/events.js';
 
 const router = Router();
 
@@ -83,7 +84,7 @@ const createReservationSchema = z.object({
     .optional(),
 });
 
-router.post('/', optionalAuth, (req: AuthRequest, res) => {
+router.post('/', optionalAuth, async (req: AuthRequest, res) => {
   const parsed = createReservationSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid booking details' });
@@ -91,61 +92,84 @@ router.post('/', optionalAuth, (req: AuthRequest, res) => {
   }
 
   const input = parsed.data;
-  const store = db.get();
-  const table = store.tables.find((t) => t.id === input.tableId && t.isActive);
-  if (!table) {
-    res.status(404).json({ error: 'Selected table not found' });
-    return;
-  }
-  if (input.guests > table.capacity) {
-    res.status(400).json({
-      error: `${table.name} seats up to ${table.capacity} guests.`,
-    });
-    return;
-  }
 
-  // Atomic double-booking protection
-  const conflict = store.reservations.find(
-    (r) =>
-      r.tableId === table.id &&
-      r.date === input.date &&
-      r.status !== 'CANCELLED' &&
-      r.status !== 'COMPLETED' &&
-      isOverlapping(input.timeSlot, 90, r.timeSlot, r.durationMins || 90),
-  );
-  if (conflict) {
-    res.status(409).json({
-      error: `${table.name} was just booked for ${input.timeSlot}. Please pick another table or time.`,
-    });
-    return;
-  }
+  // Serialized critical section prevents simultaneous double-bookings
+  const outcome = await withDbLock(() => {
+    const store = db.get();
+    const table = store.tables.find((t) => t.id === input.tableId && t.isActive);
+    if (!table) {
+      return { status: 404, body: { error: 'Selected table not found' } };
+    }
+    if (input.guests > table.capacity) {
+      return {
+        status: 400,
+        body: { error: `${table.name} seats up to ${table.capacity} guests.` },
+      };
+    }
 
-  const now = new Date().toISOString();
-  const bookingCode = `RES-${new Date().getFullYear()}-${1001 + store.reservations.length}`;
-  const reservation = {
-    id: genId('res'),
-    bookingCode,
-    tableId: table.id,
-    tableNumber: table.tableNumber,
-    tableName: table.name,
-    userId: req.user?.userId || null,
-    customerName: input.customerName.trim(),
-    customerPhone: input.customerPhone.trim(),
-    customerEmail: input.customerEmail.trim().toLowerCase(),
-    date: input.date,
-    timeSlot: input.timeSlot,
-    durationMins: 90,
-    guests: input.guests,
-    specialRequests: input.specialRequests?.trim() || '',
-    preOrderItems: input.preOrderItems || [],
-    status: 'CONFIRMED' as const,
-    createdAt: now,
-    updatedAt: now,
-  };
+    const conflict = store.reservations.find(
+      (r) =>
+        r.tableId === table.id &&
+        r.date === input.date &&
+        r.status !== 'CANCELLED' &&
+        r.status !== 'COMPLETED' &&
+        isOverlapping(input.timeSlot, 90, r.timeSlot, r.durationMins || 90),
+    );
+    if (conflict) {
+      return {
+        status: 409,
+        body: {
+          error: `${table.name} was just booked for ${input.timeSlot}. Please pick another table or time.`,
+        },
+      };
+    }
 
-  store.reservations.unshift(reservation);
-  db.save();
-  res.status(201).json({ reservation });
+    // Re-price pre-order items from the live database (never trust client prices)
+    const verifiedPreOrders = (input.preOrderItems || [])
+      .map((item) => {
+        const product = store.products.find(
+          (p) => p.id === item.productId && !(p as { archivedAt?: string | null }).archivedAt && p.isAvailable,
+        );
+        if (!product) return null;
+        return {
+          productId: product.id,
+          name: product.name,
+          quantity: Math.max(1, Math.min(20, Math.floor(item.quantity))),
+          price: product.price,
+        };
+      })
+      .filter(Boolean) as Array<{ productId: string; name: string; quantity: number; price: number }>;
+
+    const now = new Date().toISOString();
+    const bookingCode = `RES-${new Date().getFullYear()}-${1001 + store.reservations.length}`;
+    const reservation = {
+      id: genId('res'),
+      bookingCode,
+      tableId: table.id,
+      tableNumber: table.tableNumber,
+      tableName: table.name,
+      userId: req.user?.userId || null,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone.trim(),
+      customerEmail: input.customerEmail.trim().toLowerCase(),
+      date: input.date,
+      timeSlot: input.timeSlot,
+      durationMins: 90,
+      guests: input.guests,
+      specialRequests: input.specialRequests?.trim() || '',
+      preOrderItems: verifiedPreOrders,
+      status: 'CONFIRMED' as const,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    store.reservations.unshift(reservation);
+    db.save();
+    emitEvent('admin', 'reservation:created', { reservationId: reservation.id, bookingCode });
+    return { status: 201, body: { reservation } };
+  });
+
+  res.status(outcome.status).json(outcome.body);
 });
 
 router.get('/my', requireAuth, (req: AuthRequest, res) => {
@@ -165,18 +189,26 @@ router.patch('/:id/cancel', optionalAuth, (req: AuthRequest, res) => {
     res.status(404).json({ error: 'Reservation not found' });
     return;
   }
-  if (
-    req.user &&
-    req.user.role !== 'ADMIN' &&
-    reservation.userId &&
-    reservation.userId !== req.user.userId
-  ) {
-    res.status(403).json({ error: 'Not authorized to cancel this booking' });
+
+  const isAdmin = req.user?.role === 'ADMIN';
+  const isOwner = Boolean(req.user && reservation.userId && reservation.userId === req.user.userId);
+  const suppliedPhone = String(req.body?.customerPhone || '').trim();
+  const suppliedEmail = String(req.body?.customerEmail || '').trim().toLowerCase();
+  const guestMatch =
+    (suppliedPhone && suppliedPhone === reservation.customerPhone) ||
+    (suppliedEmail && suppliedEmail === reservation.customerEmail.toLowerCase());
+
+  if (!isAdmin && !isOwner && !guestMatch) {
+    res.status(403).json({
+      error: 'Please sign in or verify your booking phone/email to cancel this reservation.',
+    });
     return;
   }
+
   reservation.status = 'CANCELLED';
   reservation.updatedAt = new Date().toISOString();
   db.save();
+  emitEvent('admin', 'reservation:updated', { reservationId: reservation.id, status: reservation.status });
   res.json({ reservation });
 });
 

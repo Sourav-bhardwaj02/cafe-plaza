@@ -58,7 +58,7 @@ export const PaymentSuccessPage: React.FC = () => {
             </button>
           )}
           <p className="text-xs font-semibold uppercase tracking-[0.32em] text-caramel">
-            PLAZA CAFE {state?.isDemo ? '· Sandbox Verified' : ''}
+            FOOD PLAZA {state?.isDemo ? '· Sandbox Verified' : ''}
           </p>
           <h1 className="mt-2 font-serif text-5xl font-medium text-warmwhite sm:text-6xl">
             ORDER PLACED!

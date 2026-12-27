@@ -1,6 +1,6 @@
 import React, { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { ContactShadows, Environment, Lightformer, MeshReflectorMaterial, Sparkles } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import {
@@ -51,11 +51,11 @@ function createLogoTexture() {
     ctx.fillStyle = '#27170F';
     ctx.font = 'bold 54px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText('PLAZA', 256, 248);
+    ctx.fillText('FOOD', 256, 248);
 
     ctx.fillStyle = '#4a2915';
     ctx.font = '600 22px system-ui, sans-serif';
-    ctx.fillText('C A F E', 256, 290);
+    ctx.fillText('P L A Z A', 256, 290);
 
     ctx.fillStyle = '#27170F';
     ctx.font = 'italic 16px Georgia, serif';
@@ -168,7 +168,7 @@ function CoffeeCupModel() {
   const cupTex = useMemo(() => createCupLabelTexture(), []);
   return (
     <group>
-      {/* Tapered glazed cup with PLAZA CAFE emblem */}
+      {/* Tapered glazed cup with FOOD PLAZA emblem */}
       <mesh position={[0, 0, 0]} castShadow>
         <cylinderGeometry args={[0.31, 0.22, 0.88, 48]} />
         <meshPhysicalMaterial map={cupTex} roughness={0.26} clearcoat={0.75} clearcoatRoughness={0.14} />
@@ -246,10 +246,10 @@ function ConfirmationStage({ onComplete }: { onComplete?: () => void }) {
       },
     });
 
-    // Initial states
+    // Initial states (fast, snappy commercial reveal ~1.6s total!)
     if (bagRef.current) {
-      bagRef.current.position.set(0, -3.8, 0);
-      bagRef.current.scale.set(0.85, 0.85, 0.85);
+      bagRef.current.position.set(0, -2.6, 0);
+      bagRef.current.scale.set(0.9, 0.9, 0.9);
     }
     if (burgerRef.current) {
       burgerRef.current.position.set(0, -0.35, 0);
@@ -267,58 +267,58 @@ function ConfirmationStage({ onComplete }: { onComplete?: () => void }) {
     if (checkRef.current) checkRef.current.scale.set(0.01, 0.01, 0.01);
     if (confettiRef.current) confettiRef.current.scale.set(0.01, 0.01, 0.01);
 
-    // 1. Bag enters with subtle bounce (0 - 1.1s)
+    // 1. Bag enters fast with elastic bounce (0 - 0.45s)
     if (bagRef.current) {
-      tl.to(bagRef.current.position, { y: -0.95, duration: 1.05, ease: 'back.out(1.45)' }, 0);
-      tl.to(bagRef.current.scale, { x: 1, y: 1, z: 1, duration: 0.9, ease: 'power3.out' }, 0);
+      tl.to(bagRef.current.position, { y: -0.95, duration: 0.45, ease: 'back.out(1.5)' }, 0);
+      tl.to(bagRef.current.scale, { x: 1, y: 1, z: 1, duration: 0.35, ease: 'power3.out' }, 0);
     }
 
-    // 2. Bag flaps realistically open (1.05 - 1.75s)
+    // 2. Bag flaps snap open smoothly (0.3 - 0.65s)
     if (frontFlapRef.current) {
-      tl.to(frontFlapRef.current.rotation, { x: 2.05, duration: 0.65, ease: 'power2.out' }, 1.05);
+      tl.to(frontFlapRef.current.rotation, { x: 2.05, duration: 0.35, ease: 'power2.out' }, 0.3);
     }
     if (backFlapRef.current) {
-      tl.to(backFlapRef.current.rotation, { x: -2.05, duration: 0.65, ease: 'power2.out' }, 1.05);
+      tl.to(backFlapRef.current.rotation, { x: -2.05, duration: 0.35, ease: 'power2.out' }, 0.3);
     }
 
-    // 3. Burger, Fries & Coffee Cup pop out in floating hero arrangement (1.65 - 2.9s)
+    // 3. Burger, Fries & Coffee Cup pop out briskly (0.45 - 1.05s)
     if (burgerRef.current) {
-      tl.to(burgerRef.current.position, { x: 0, y: 0.35, z: 0.25, duration: 0.95, ease: 'back.out(1.7)' }, 1.65);
-      tl.to(burgerRef.current.scale, { x: 1.05, y: 1.05, z: 1.05, duration: 0.7, ease: 'power3.out' }, 1.65);
+      tl.to(burgerRef.current.position, { x: 0, y: 0.35, z: 0.25, duration: 0.5, ease: 'back.out(1.8)' }, 0.45);
+      tl.to(burgerRef.current.scale, { x: 1.05, y: 1.05, z: 1.05, duration: 0.4, ease: 'power3.out' }, 0.45);
     }
     if (friesRef.current) {
-      tl.to(friesRef.current.position, { x: -1.12, y: 0.22, z: -0.1, duration: 0.95, ease: 'back.out(1.65)' }, 1.85);
-      tl.to(friesRef.current.scale, { x: 0.95, y: 0.95, z: 0.95, duration: 0.7, ease: 'power3.out' }, 1.85);
-      tl.to(friesRef.current.rotation, { z: 0.14, y: 0.28, duration: 0.9 }, 1.85);
+      tl.to(friesRef.current.position, { x: -1.12, y: 0.22, z: -0.1, duration: 0.5, ease: 'back.out(1.7)' }, 0.52);
+      tl.to(friesRef.current.scale, { x: 0.95, y: 0.95, z: 0.95, duration: 0.4, ease: 'power3.out' }, 0.52);
+      tl.to(friesRef.current.rotation, { z: 0.14, y: 0.28, duration: 0.45 }, 0.52);
     }
     if (cupRef.current) {
-      tl.to(cupRef.current.position, { x: 1.15, y: 0.24, z: -0.08, duration: 0.95, ease: 'back.out(1.65)' }, 2.0);
-      tl.to(cupRef.current.scale, { x: 0.98, y: 0.98, z: 0.98, duration: 0.7, ease: 'power3.out' }, 2.0);
-      tl.to(cupRef.current.rotation, { z: -0.1, y: -0.32, duration: 0.9 }, 2.0);
+      tl.to(cupRef.current.position, { x: 1.15, y: 0.24, z: -0.08, duration: 0.5, ease: 'back.out(1.7)' }, 0.6);
+      tl.to(cupRef.current.scale, { x: 0.98, y: 0.98, z: 0.98, duration: 0.4, ease: 'power3.out' }, 0.6);
+      tl.to(cupRef.current.rotation, { z: -0.1, y: -0.32, duration: 0.45 }, 0.6);
     }
 
     // 4. Lower bag slightly so composition breathes
     if (bagRef.current) {
-      tl.to(bagRef.current.position, { y: -1.45, duration: 1.0, ease: 'power2.inOut' }, 2.2);
-      tl.to(bagRef.current.scale, { x: 0.88, y: 0.88, z: 0.88, duration: 1.0 }, 2.2);
+      tl.to(bagRef.current.position, { y: -1.45, duration: 0.45, ease: 'power2.inOut' }, 0.7);
+      tl.to(bagRef.current.scale, { x: 0.88, y: 0.88, z: 0.88, duration: 0.45 }, 0.7);
     }
 
-    // 5. Golden circular ring forms around composition (2.9 - 4.0s)
+    // 5. Golden circular ring forms (0.85 - 1.35s)
     if (ringRef.current) {
-      tl.to(ringRef.current.scale, { x: 1, y: 1, z: 1, duration: 1.05, ease: 'elastic.out(1, 0.65)' }, 2.9);
-      tl.to(ringRef.current.rotation, { z: Math.PI * 0.5, duration: 1.6, ease: 'power2.out' }, 2.9);
+      tl.to(ringRef.current.scale, { x: 1, y: 1, z: 1, duration: 0.55, ease: 'elastic.out(1, 0.7)' }, 0.85);
+      tl.to(ringRef.current.rotation, { z: Math.PI * 0.5, duration: 0.8, ease: 'power2.out' }, 0.85);
     }
 
-    // 6. Glowing animated checkmark appears above the food (3.7 - 4.6s)
+    // 6. Glowing animated checkmark appears above the food (1.05 - 1.5s)
     if (checkRef.current) {
-      tl.to(checkRef.current.scale, { x: 1, y: 1, z: 1, duration: 0.85, ease: 'back.out(2)' }, 3.7);
-      tl.to(checkRef.current.rotation, { y: 0, duration: 0.8, ease: 'power3.out' }, 3.7);
+      tl.to(checkRef.current.scale, { x: 1, y: 1, z: 1, duration: 0.45, ease: 'back.out(2)' }, 1.05);
+      tl.to(checkRef.current.rotation, { y: 0, duration: 0.45, ease: 'power3.out' }, 1.05);
     }
 
-    // 7. Gentle confetti burst (4.0 - 5.4s)
+    // 7. Gentle confetti burst (1.15 - 1.7s)
     if (confettiRef.current) {
-      tl.to(confettiRef.current.scale, { x: 1, y: 1, z: 1, duration: 0.8, ease: 'power2.out' }, 4.0);
-      tl.to(confettiRef.current.position, { y: -0.35, duration: 1.4, ease: 'power1.inOut' }, 4.2);
+      tl.to(confettiRef.current.scale, { x: 1, y: 1, z: 1, duration: 0.45, ease: 'power2.out' }, 1.15);
+      tl.to(confettiRef.current.position, { y: -0.35, duration: 0.7, ease: 'power1.inOut' }, 1.25);
     }
 
     return () => {
@@ -566,21 +566,7 @@ export const OrderConfirmation3D: React.FC<{ onComplete?: () => void }> = ({ onC
           <directionalLight position={[-4.5, 2.8, -2.5]} intensity={2.2} color="#d8a25f" />
           <directionalLight position={[2.2, 1.2, 3.8]} intensity={0.65} color="#f5ebdd" />
           <ConfirmationStage onComplete={onComplete} />
-          {/* Glossy Planar Reflection Studio Floor */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.18, 0]} receiveShadow>
-            <circleGeometry args={[6, 64]} />
-            <MeshReflectorMaterial
-              mirror={0.38}
-              blur={[240, 80]}
-              resolution={256}
-              mixBlur={0.9}
-              mixStrength={0.8}
-              roughness={0.52}
-              color="#170f0a"
-              metalness={0.3}
-            />
-          </mesh>
-          <ContactShadows position={[0, -2.15, 0]} opacity={0.62} scale={7.5} blur={3.1} far={4} color="#090503" />
+          <ContactShadows position={[0, -2.1, 0]} opacity={0.45} scale={7.5} blur={3.2} far={4} color="#120a06" />
           <Environment resolution={512} frames={1} environmentIntensity={0.85}>
             <Lightformer form="rect" intensity={3.0} color="#fff2de" position={[0, 5.5, 2.5]} scale={[11, 5, 1]} target={[0, 0, 0]} />
             <Lightformer form="circle" intensity={2.6} color="#d8a25f" position={[-5, 2.4, 2]} scale={4.6} target={[0, 0, 0]} />

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { db, genId } from '../db.js';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
+import { emitEvent } from '../utils/events.js';
+import { isValidOrderTransition } from '../utils/validation.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('DELIVERY', 'ADMIN'));
@@ -40,6 +42,10 @@ router.patch('/orders/:id/status', (req: AuthRequest, res) => {
     res.status(403).json({ error: 'Not authorized for this order' });
     return;
   }
+  if (!isValidOrderTransition(order.status, String(status))) {
+    res.status(409).json({ error: `Invalid transition from ${order.status} to ${status}` });
+    return;
+  }
   const now = new Date().toISOString();
   order.status = status;
   order.updatedAt = now;
@@ -49,6 +55,8 @@ router.patch('/orders/:id/status', (req: AuthRequest, res) => {
     note: note || (status === 'DELIVERED' ? 'Delivered to customer' : 'Out for delivery'),
   });
   db.save();
+  emitEvent('admin', 'order:updated', { orderId: order.id, status });
+  emitEvent(`order:${order.id}`, 'order:updated', { orderId: order.id, status });
   res.json({ order });
 });
 

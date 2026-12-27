@@ -69,7 +69,7 @@ export function createLatteArtTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Ceramic cup band with gold PLAZA CAFE logo */
+/** Ceramic cup band with gold FOOD PLAZA logo */
 export function createCupLabelTexture(): THREE.CanvasTexture {
   const { canvas, ctx } = makeCanvas(1024, 512);
   ctx.fillStyle = '#faf2e6';
@@ -95,10 +95,10 @@ export function createCupLabelTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#f8ecd9';
     ctx.font = 'bold 46px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText('PLAZA', x, 255);
+    ctx.fillText('FOOD', x, 255);
     ctx.fillStyle = '#d39e60';
     ctx.font = '600 18px system-ui, sans-serif';
-    ctx.fillText('C A F E', x, 288);
+    ctx.fillText('P L A Z A', x, 288);
   }
 
   const tex = new THREE.CanvasTexture(canvas);

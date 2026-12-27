@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookOpen, LayoutGrid, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { subscribeCatalogUpdates } from '../lib/realtime';
 import type { Category, Product } from '../types';
 import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
@@ -13,6 +14,7 @@ export const MenuPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'book'>('grid');
 
@@ -32,15 +34,16 @@ export const MenuPage: React.FC = () => {
     setParams(next, { replace: true });
   };
 
-  useEffect(() => {
+  const fetchCategories = () => {
     api<{ categories: Category[] }>('/api/menu/categories')
       .then((res) => setCategories(res.categories))
       .catch(() => {});
-  }, []);
+  };
 
-  useEffect(() => {
+  const fetchProducts = () => {
     if (products.length === 0) setLoading(true);
     else setFetching(true);
+    setLoadError(null);
     const qs = new URLSearchParams();
     if (search) qs.set('search', search);
     if (category !== 'all') qs.set('category', category);
@@ -50,15 +53,38 @@ export const MenuPage: React.FC = () => {
 
     api<{ products: Product[] }>(`/api/menu/products?${qs.toString()}`)
       .then((res) => setProducts(res.products))
-      .catch(() => {})
+      .catch((err) => {
+        setLoadError(err instanceof Error ? err.message : 'Unable to load menu right now.');
+      })
       .finally(() => {
         setLoading(false);
         setFetching(false);
       });
+  };
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [search, category, diet, sort, bestSeller]);
+
+  // Real-time sync: whenever admin edits menu, categories, or prices, refresh automatically
+  useEffect(() => {
+    return subscribeCatalogUpdates((payload) => {
+      if (payload.resource === 'categories' || !payload.resource) fetchCategories();
+      if (
+        !payload.resource ||
+        ['products', 'categories', 'customizations', 'reviews'].includes(payload.resource)
+      ) {
+        fetchProducts();
+      }
+    });
   }, [search, category, diet, sort, bestSeller]);
 
   return (
-    <div className="min-h-screen bg-coffee pb-24 pt-28">
+    <div className="min-h-screen bg-coffee pb-28 pt-24 sm:pb-24 sm:pt-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -66,8 +92,8 @@ export const MenuPage: React.FC = () => {
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-caramel">
               Crafted Fresh Daily
             </p>
-            <h1 className="mt-2 font-serif text-5xl text-warmwhite">Explore the Menu</h1>
-            <p className="mt-2 text-sm text-mutedgrey">
+            <h1 className="mt-2 font-serif text-3xl text-warmwhite sm:text-5xl">Explore the Menu</h1>
+            <p className="mt-2 text-xs text-mutedgrey sm:text-sm">
               All items load live from our database with customisation options.
             </p>
           </div>
@@ -154,34 +180,35 @@ export const MenuPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-cream/10 pt-2.5 sm:border-t-0 sm:pt-0">
+          <div className="flex flex-nowrap items-center justify-between gap-2 border-t border-cream/10 pt-2.5 sm:border-t-0 sm:pt-0">
             <div className="inline-flex shrink-0 rounded-full border border-cream/15 bg-espresso/60 p-0.5">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-medium transition sm:text-xs ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition sm:px-3 sm:text-xs ${
                   viewMode === 'grid' ? 'bg-caramel text-coffee' : 'text-cream/80'
                 }`}
               >
-                <LayoutGrid className="h-3.5 w-3.5" /> Grid
+                <LayoutGrid className="h-3.5 w-3.5 shrink-0" /> Grid
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('book')}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-medium transition sm:text-xs ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition sm:px-3 sm:text-xs ${
                   viewMode === 'book' ? 'bg-caramel text-coffee' : 'text-cream/80'
                 }`}
               >
-                <BookOpen className="h-3.5 w-3.5" /> Book
+                <BookOpen className="h-3.5 w-3.5 shrink-0" /> Book
               </button>
             </div>
 
             <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-mutedgrey sm:text-xs">
-              <span className="shrink-0">Sort:</span>
+              <span className="hidden shrink-0 sm:inline">Sort:</span>
               <select
                 value={sort}
                 onChange={(e) => updateParam('sort', e.target.value)}
-                className="max-w-[140px] rounded-lg border border-cream/15 bg-coffee px-2.5 py-1.5 text-[11px] text-cream outline-none focus:border-caramel sm:max-w-none sm:text-xs"
+                aria-label="Sort menu items"
+                className="max-w-[132px] rounded-lg border border-cream/15 bg-coffee px-2 py-1.5 text-[11px] text-cream outline-none focus:border-caramel sm:max-w-none sm:px-2.5 sm:text-xs"
               >
                 <option value="popular">Popularity</option>
                 <option value="rating">Top Rated</option>
@@ -192,6 +219,20 @@ export const MenuPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Error Banner */}
+        {loadError && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={fetchProducts}
+              className="rounded-full bg-rose-500/20 px-3 py-1 font-semibold text-white hover:bg-rose-500/35"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Content */}
         {loading && products.length === 0 ? (

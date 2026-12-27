@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db, genId } from '../db.js';
 import { optionalAuth, type AuthRequest } from '../middleware/auth.js';
 import { resolveProductCustomizations } from '../utils/pricing.js';
+import { emitEvent } from '../utils/events.js';
 
 const router = Router();
 
@@ -11,12 +12,20 @@ const enrichProduct = (p: ReturnType<typeof db.get>['products'][number]) => ({
 });
 
 router.get('/settings', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.json({ settings: db.get().settings });
 });
 
+router.get('/site-content', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  const store = db.get();
+  res.json({ content: store.siteContent, settings: store.settings });
+});
+
 router.get('/categories', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   const categories = [...db.get().categories]
-    .filter((c) => c.isActive)
+    .filter((c) => c.isActive && !(c as { archivedAt?: string | null }).archivedAt)
     .sort((a, b) => a.displayOrder - b.displayOrder);
   res.json({ categories });
 });
@@ -69,10 +78,12 @@ router.post('/reviews', optionalAuth, (req: AuthRequest, res) => {
     }
   }
   db.save();
+  emitEvent('public', 'catalog:updated', { resource: 'reviews', productId: productId || null });
   res.status(201).json({ review });
 });
 
 router.get('/products', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   const {
     search = '',
     category = '',
@@ -83,7 +94,9 @@ router.get('/products', (req, res) => {
     signature,
   } = req.query as Record<string, string | undefined>;
 
-  let list = [...db.get().products];
+  let list = [...db.get().products].filter(
+    (p) => !(p as { archivedAt?: string | null }).archivedAt,
+  );
 
   if (category && category !== 'all') {
     list = list.filter((p) => p.categorySlug === category || p.categoryId === category);

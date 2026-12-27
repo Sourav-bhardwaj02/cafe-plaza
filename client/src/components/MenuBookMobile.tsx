@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BookOpen, ChevronLeft, ChevronRight, Coffee, Sparkles, Star } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Coffee, Star, UtensilsCrossed } from 'lucide-react';
 import type { Product } from '../types';
 import { formatINR } from '../lib/format';
 
@@ -34,7 +34,7 @@ export const MenuBookMobile: React.FC<MenuBookMobileProps> = ({
       {
         id: 'cover',
         chapter: 'Edition 2026',
-        title: 'PLAZA CAFE',
+        title: 'FOOD PLAZA',
         subtitle: 'Artisanal Coffee & Kitchen',
         kind: 'cover',
         items: [],
@@ -110,7 +110,7 @@ export const MenuBookMobile: React.FC<MenuBookMobileProps> = ({
           <h3 className="mt-4 font-serif text-3xl text-[#27170F]">Thank You for Dining With Us</h3>
           <p className="mt-2 max-w-xs text-xs leading-relaxed">
             Every cup is roasted in small batches and every plate is crafted fresh to order at
-            PLAZA CAFE.
+            FOOD PLAZA.
           </p>
         </div>
       );
@@ -129,7 +129,7 @@ export const MenuBookMobile: React.FC<MenuBookMobileProps> = ({
             <h2 className="mt-6 font-serif text-5xl font-medium tracking-[0.12em] text-warmwhite">
               PLAZA
             </h2>
-            <p className="mt-1 text-xs uppercase tracking-[0.42em] text-caramel">Cafe</p>
+            <p className="mt-1 text-xs uppercase tracking-[0.42em] text-caramel">Plaza</p>
             <div className="mx-auto my-6 h-[1px] w-24 bg-caramel/50" />
             <p className="font-serif text-xl italic text-cream/85">Good Food. Great Mood.</p>
             <p className="mt-2 text-xs text-mutedgrey">Interactive Digital Menu Book</p>
@@ -161,7 +161,7 @@ export const MenuBookMobile: React.FC<MenuBookMobileProps> = ({
             <span className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#9b6b3e]">
               {page.chapter}
             </span>
-            <Sparkles className="h-3.5 w-3.5 text-[#9b6b3e]" />
+            <UtensilsCrossed className="h-3.5 w-3.5 text-[#9b6b3e]" />
           </div>
           <h3 className="mt-1 font-serif text-3xl font-semibold text-[#27170F]">{page.title}</h3>
           <p className="text-xs text-[#6e5a4d]">{page.subtitle}</p>
@@ -221,7 +221,7 @@ export const MenuBookMobile: React.FC<MenuBookMobileProps> = ({
 
         <div className="mt-4 flex items-center justify-between border-t border-[#27170F]/10 pt-3 text-[11px] text-[#6e5a4d]">
           <span>Tap item to customise & order</span>
-          <span className="font-semibold text-[#27170F]">PLAZA CAFE</span>
+          <span className="font-semibold text-[#27170F]">FOOD PLAZA</span>
         </div>
       </div>
     );

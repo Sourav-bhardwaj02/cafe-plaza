@@ -1,6 +1,6 @@
 import React, { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { ContactShadows, Float, MeshReflectorMaterial, PresentationControls, Sparkles } from '@react-three/drei';
+import { ContactShadows, Float, PresentationControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { CoffeeCup } from './CoffeeCup';
 import { CoffeeEnvironment } from './CoffeeEnvironment';
@@ -23,7 +23,7 @@ const StaticCoffeeFallback = () => (
   <div className="relative h-full w-full overflow-hidden">
     <img
       src="/images/cat-coffee.jpg"
-      alt="Plaza Cafe Signature Ceramic Latte"
+      alt="Food Plaza Signature Ceramic Latte"
       className="h-full w-full object-cover opacity-65"
     />
     <div className="absolute inset-0 bg-gradient-to-t from-coffee via-coffee/45 to-coffee/80" />
@@ -119,31 +119,13 @@ export const CoffeeScene: React.FC = () => {
               opacity={0.32}
             />
 
-            {/* Glossy Polished Espresso-Marble Tabletop with Real Planar Reflection */}
-            {!isMobile && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.78, 0]} receiveShadow>
-                <circleGeometry args={[5.2, 64]} />
-                <MeshReflectorMaterial
-                  mirror={0.42}
-                  blur={[280, 90]}
-                  resolution={256}
-                  mixBlur={0.9}
-                  mixStrength={0.85}
-                  roughness={0.55}
-                  depthScale={0.5}
-                  color="#1a110c"
-                  metalness={0.28}
-                />
-              </mesh>
-            )}
-
             <ContactShadows
-              position={[0, -0.76, 0]}
-              opacity={0.6}
-              blur={3.0}
-              scale={5.5}
-              far={3.5}
-              color="#080402"
+              position={[0, -0.72, 0]}
+              opacity={0.26}
+              blur={4.2}
+              scale={6.4}
+              far={3.8}
+              color="#1b120d"
             />
           </Suspense>
         </Canvas>

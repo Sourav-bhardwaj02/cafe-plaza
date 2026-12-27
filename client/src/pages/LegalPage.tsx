@@ -6,7 +6,7 @@ export const LegalPage: React.FC<{ type: 'privacy' | 'terms' }> = ({ type }) => 
     <div className="min-h-screen bg-coffee px-4 pb-24 pt-28">
       <div className="mx-auto max-w-3xl rounded-3xl border border-cream/10 bg-espresso p-8 sm:p-12">
         <p className="text-xs font-semibold uppercase tracking-[0.28em] text-caramel">
-          PLAZA CAFE Legal
+          FOOD PLAZA Legal
         </p>
         <h1 className="mt-2 font-serif text-5xl text-warmwhite">
           {isPrivacy ? 'Privacy Policy' : 'Terms & Conditions'}
@@ -15,7 +15,7 @@ export const LegalPage: React.FC<{ type: 'privacy' | 'terms' }> = ({ type }) => 
           {isPrivacy ? (
             <>
               <p>
-                PLAZA CAFE collects only the information needed to prepare, verify, and deliver your
+                FOOD PLAZA collects only the information needed to prepare, verify, and deliver your
                 orders — including name, email, phone number, and delivery address.
               </p>
               <p>
@@ -31,7 +31,7 @@ export const LegalPage: React.FC<{ type: 'privacy' | 'terms' }> = ({ type }) => 
           ) : (
             <>
               <p>
-                Orders placed on PLAZA CAFE are confirmed only after server-side payment
+                Orders placed on FOOD PLAZA are confirmed only after server-side payment
                 verification or Cash on Delivery acceptance. Estimated delivery windows may vary
                 with weather and peak kitchen hours.
               </p>
